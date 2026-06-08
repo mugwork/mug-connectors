@@ -1,0 +1,561 @@
+openapi: 3.0.0
+info:
+  title: Trello API
+  version: '1'
+  description: Trello REST API for managing boards, lists, cards, members, checklists, and labels.
+servers:
+  - url: https://api.trello.com/1
+security:
+  - apiKeyAuth: []
+x-mug-rate-limits:
+  requestsPer10SecondsPerToken: 100
+  requestsPer10SecondsPerKey: 300
+
+paths:
+  /members/me/boards:
+    get:
+      operationId: listBoards
+      summary: List boards for the authenticated member
+      description: Returns all boards the authenticated user is a member of.
+      x-mug-pagination:
+        style: cursor
+        cursorParam: before
+        limitParam: limit
+        note: Uses before/since params for cursor-like pagination. No explicit cursor in response — use last item ID.
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: filter
+          in: query
+          description: Filter boards (all, closed, members, open, organization, public, starred)
+          schema:
+            type: string
+            default: all
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            maximum: 1000
+      responses:
+        '200':
+          description: List of boards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Board'
+
+  /boards/{boardId}:
+    get:
+      operationId: getBoard
+      summary: Get a board by ID
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Board details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+
+  /boards/{boardId}/lists:
+    get:
+      operationId: listLists
+      summary: List all lists on a board
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: filter
+          in: query
+          description: Filter lists (all, closed, none, open)
+          schema:
+            type: string
+            default: open
+      responses:
+        '200':
+          description: List of lists
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/List'
+
+  /boards/{boardId}/cards:
+    get:
+      operationId: listCards
+      summary: List all cards on a board
+      description: Returns all cards on the specified board. Supports since param for incremental sync.
+      x-mug-pagination:
+        style: cursor
+        cursorParam: before
+        limitParam: limit
+        note: Use before param with last card ID for pagination. Max 1000 per request.
+      x-mug-sync:
+        updatedSinceParam: since
+        updatedSinceFormat: iso8601
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: since
+          in: query
+          description: Filter cards modified since this date (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: before
+          in: query
+          description: Return cards created before this card ID (for pagination)
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 1000
+      responses:
+        '200':
+          description: List of cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Card'
+
+  /cards/{cardId}:
+    get:
+      operationId: getCard
+      summary: Get a card by ID
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Card details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+    put:
+      operationId: updateCard
+      summary: Update a card
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: Card name
+                desc:
+                  type: string
+                  description: Card description
+                idList:
+                  type: string
+                  description: List ID to move card to
+                due:
+                  type: string
+                  format: date-time
+                  description: Due date
+                closed:
+                  type: boolean
+                  description: Whether the card is archived
+      responses:
+        '200':
+          description: Updated card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+    delete:
+      operationId: deleteCard
+      summary: Delete a card
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Card deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _value:
+                    type: 'null'
+
+  /cards:
+    post:
+      operationId: createCard
+      summary: Create a new card
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - idList
+              properties:
+                name:
+                  type: string
+                  description: Card name
+                desc:
+                  type: string
+                  description: Card description
+                idList:
+                  type: string
+                  description: List ID to create the card in
+                due:
+                  type: string
+                  format: date-time
+                  description: Due date
+                idMembers:
+                  type: string
+                  description: Comma-separated member IDs to assign
+                idLabels:
+                  type: string
+                  description: Comma-separated label IDs
+      responses:
+        '200':
+          description: Created card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+
+  /boards/{boardId}/members:
+    get:
+      operationId: listMembers
+      summary: List members of a board
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+
+  /boards/{boardId}/checklists:
+    get:
+      operationId: listChecklists
+      summary: List checklists on a board
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of checklists
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Checklist'
+
+  /boards/{boardId}/labels:
+    get:
+      operationId: listLabels
+      summary: List labels on a board
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of labels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Label'
+
+components:
+  securitySchemes:
+    apiKeyAuth:
+      type: apiKey
+      in: query
+      name: key
+      description: Trello API key and token passed as query parameters (key and token)
+
+  schemas:
+    Board:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Board ID
+        name:
+          type: string
+          description: Board name
+        desc:
+          type: string
+          description: Board description
+        closed:
+          type: boolean
+          description: Whether the board is archived
+        url:
+          type: string
+          description: URL to the board
+        dateLastActivity:
+          type: string
+          format: date-time
+          description: Timestamp of last activity on the board
+
+    List:
+      type: object
+      properties:
+        id:
+          type: string
+          description: List ID
+        name:
+          type: string
+          description: List name
+        closed:
+          type: boolean
+          description: Whether the list is archived
+        idBoard:
+          type: string
+          description: Parent board ID
+        pos:
+          type: number
+          description: Position of the list on the board
+
+    Card:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Card ID
+        name:
+          type: string
+          description: Card name
+        desc:
+          type: string
+          description: Card description
+        idList:
+          type: string
+          description: List ID the card belongs to
+        due:
+          type: string
+          format: date-time
+          description: Due date
+        closed:
+          type: boolean
+          description: Whether the card is archived
+        dateLastActivity:
+          type: string
+          format: date-time
+          description: Timestamp of last activity on the card
+        url:
+          type: string
+          description: URL to the card
+
+    Member:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Member ID
+        fullName:
+          type: string
+          description: Member's full name
+        username:
+          type: string
+          description: Member's username
+        avatarUrl:
+          type: string
+          description: URL to member's avatar
+
+    Checklist:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Checklist ID
+        name:
+          type: string
+          description: Checklist name
+        idCard:
+          type: string
+          description: Card ID this checklist belongs to
+        checkItems:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              state:
+                type: string
+                enum: [complete, incomplete]
+
+    Label:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Label ID
+        name:
+          type: string
+          description: Label name
+        color:
+          type: string
+          description: Label color (green, yellow, orange, red, purple, blue, sky, lime, pink, black, null)
+        idBoard:
+          type: string
+          description: Board ID this label belongs to

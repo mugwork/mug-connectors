@@ -1,0 +1,634 @@
+openapi: 3.0.0
+info:
+  title: Salesforce REST API
+  version: v59.0
+  description: Salesforce REST API for standard CRM objects — Account, Contact, Opportunity, Lead, Case. Uses SOQL query endpoint for list operations with incremental sync support.
+
+servers:
+  - url: https://{instance}.my.salesforce.com/services/data/v59.0
+    variables:
+      instance:
+        default: YOUR_INSTANCE
+        description: Salesforce org instance name
+
+security:
+  - oauth2: []
+
+x-mug-rate-limits:
+  requests: 100000
+  interval: 24h
+  description: Varies by Salesforce edition. API usage counted per 24-hour rolling window.
+
+paths:
+  /query:
+    get:
+      operationId: querySOQL
+      summary: Execute a SOQL query
+      description: Primary endpoint for listing and filtering records. Use SOQL WHERE clauses for incremental sync.
+      x-mug-pagination:
+        style: cursor
+        param: null
+        cursorPath: nextRecordsUrl
+        description: When results exceed 2000 records, response includes nextRecordsUrl. Fetch that full URL to get the next page.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+          description: SOQL query string (e.g. SELECT Id, Name FROM Account WHERE LastModifiedDate > 2024-01-01T00:00:00Z)
+      responses:
+        '200':
+          description: Query results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalSize:
+                    type: integer
+                  done:
+                    type: boolean
+                  nextRecordsUrl:
+                    type: string
+                    description: Present when more records exist. Fetch this URL directly for the next page.
+                  records:
+                    type: array
+                    items:
+                      type: object
+
+  /sobjects/Account:
+    get:
+      operationId: describeAccount
+      summary: Describe Account object metadata
+      responses:
+        '200':
+          description: Account object metadata
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: createAccount
+      summary: Create an Account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Name:
+                  type: string
+                Industry:
+                  type: string
+                Phone:
+                  type: string
+                Website:
+                  type: string
+              required:
+                - Name
+      responses:
+        '201':
+          description: Created Account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+
+  /sobjects/Account/{id}:
+    get:
+      operationId: getAccount
+      summary: Get an Account by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: fields
+          in: query
+          schema:
+            type: string
+          description: Comma-separated field names to return
+      responses:
+        '200':
+          description: Account detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+    patch:
+      operationId: updateAccount
+      summary: Update an Account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Account updated
+    delete:
+      operationId: deleteAccount
+      summary: Delete an Account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Account deleted
+
+  /sobjects/Contact:
+    post:
+      operationId: createContact
+      summary: Create a Contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                FirstName:
+                  type: string
+                LastName:
+                  type: string
+                Email:
+                  type: string
+                AccountId:
+                  type: string
+                Phone:
+                  type: string
+              required:
+                - LastName
+      responses:
+        '201':
+          description: Created Contact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+
+  /sobjects/Contact/{id}:
+    get:
+      operationId: getContact
+      summary: Get a Contact by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: fields
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Contact detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+    patch:
+      operationId: updateContact
+      summary: Update a Contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Contact updated
+    delete:
+      operationId: deleteContact
+      summary: Delete a Contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Contact deleted
+
+  /sobjects/Opportunity:
+    post:
+      operationId: createOpportunity
+      summary: Create an Opportunity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Name:
+                  type: string
+                StageName:
+                  type: string
+                CloseDate:
+                  type: string
+                  format: date
+                Amount:
+                  type: number
+                AccountId:
+                  type: string
+              required:
+                - Name
+                - StageName
+                - CloseDate
+      responses:
+        '201':
+          description: Created Opportunity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+
+  /sobjects/Opportunity/{id}:
+    get:
+      operationId: getOpportunity
+      summary: Get an Opportunity by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: fields
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Opportunity detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+    patch:
+      operationId: updateOpportunity
+      summary: Update an Opportunity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Opportunity updated
+    delete:
+      operationId: deleteOpportunity
+      summary: Delete an Opportunity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Opportunity deleted
+
+  /sobjects/Lead:
+    post:
+      operationId: createLead
+      summary: Create a Lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                FirstName:
+                  type: string
+                LastName:
+                  type: string
+                Company:
+                  type: string
+                Email:
+                  type: string
+                Status:
+                  type: string
+              required:
+                - LastName
+                - Company
+      responses:
+        '201':
+          description: Created Lead
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+
+  /sobjects/Lead/{id}:
+    get:
+      operationId: getLead
+      summary: Get a Lead by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: fields
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lead detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+    patch:
+      operationId: updateLead
+      summary: Update a Lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Lead updated
+    delete:
+      operationId: deleteLead
+      summary: Delete a Lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Lead deleted
+
+  /sobjects/Case:
+    post:
+      operationId: createCase
+      summary: Create a Case
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Subject:
+                  type: string
+                Description:
+                  type: string
+                Status:
+                  type: string
+                Priority:
+                  type: string
+                AccountId:
+                  type: string
+                ContactId:
+                  type: string
+      responses:
+        '201':
+          description: Created Case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+
+  /sobjects/Case/{id}:
+    get:
+      operationId: getCase
+      summary: Get a Case by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: fields
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Case detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+    patch:
+      operationId: updateCase
+      summary: Update a Case
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Case updated
+    delete:
+      operationId: deleteCase
+      summary: Delete a Case
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Case deleted
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://login.salesforce.com/services/oauth2/authorize
+          tokenUrl: https://login.salesforce.com/services/oauth2/token
+          scopes:
+            api: Access and manage your data
+            refresh_token: Perform requests at any time
+
+  schemas:
+    CreateResult:
+      type: object
+      properties:
+        id:
+          type: string
+        success:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: object
+
+    Account:
+      type: object
+      properties:
+        Id:
+          type: string
+        Name:
+          type: string
+        Industry:
+          type: string
+        Phone:
+          type: string
+        Website:
+          type: string
+        LastModifiedDate:
+          type: string
+          format: date-time
+        attributes:
+          type: object
+          properties:
+            type:
+              type: string
+            url:
+              type: string
+
+    Contact:
+      type: object
+      properties:
+        Id:
+          type: string
+        FirstName:
+          type: string
+        LastName:
+          type: string
+        Email:
+          type: string
+        AccountId:
+          type: string
+        LastModifiedDate:
+          type: string
+          format: date-time
+        attributes:
+          type: object
+          properties:
+            type:
+              type: string
+            url:
+              type: string
+
+    Opportunity:
+      type: object
+      properties:
+        Id:
+          type: string
+        Name:
+          type: string
+        StageName:
+          type: string
+        Amount:
+          type: number
+        CloseDate:
+          type: string
+          format: date
+        LastModifiedDate:
+          type: string
+          format: date-time
+        attributes:
+          type: object
+          properties:
+            type:
+              type: string
+            url:
+              type: string
+
+    Lead:
+      type: object
+      properties:
+        Id:
+          type: string
+        FirstName:
+          type: string
+        LastName:
+          type: string
+        Company:
+          type: string
+        Email:
+          type: string
+        Status:
+          type: string
+        LastModifiedDate:
+          type: string
+          format: date-time
+        attributes:
+          type: object
+          properties:
+            type:
+              type: string
+            url:
+              type: string
+
+    Case:
+      type: object
+      properties:
+        Id:
+          type: string
+        Subject:
+          type: string
+        Description:
+          type: string
+        Status:
+          type: string
+        Priority:
+          type: string
+        LastModifiedDate:
+          type: string
+          format: date-time
+        attributes:
+          type: object
+          properties:
+            type:
+              type: string
+            url:
+              type: string

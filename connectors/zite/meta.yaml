@@ -1,0 +1,8 @@
+name: Zite
+slug: zite
+hasApi: true
+apiType: rest
+docsUrl: https://www.zite.com/help/database/api/database-api
+auth: bearer
+tier: 2
+notes: Zite Database API — competitor platform. Databases contain tables with user-defined field schemas. Meta-schema connector — table names and fields are user-defined. Incremental sync via modified_after query param on record list.

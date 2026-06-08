@@ -1,0 +1,8 @@
+name: HubSpot
+slug: hubspot
+hasApi: true
+apiType: rest
+docsUrl: https://developers.hubspot.com/docs/api/crm
+auth: bearer
+tier: 1
+notes: Rate limit 100 requests per 10 seconds. Private app tokens recommended over OAuth for workspace-level access. All CRM objects share the same /crm/v3/objects/ pattern.

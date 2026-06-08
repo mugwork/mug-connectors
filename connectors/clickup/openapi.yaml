@@ -1,0 +1,665 @@
+openapi: 3.0.0
+info:
+  title: ClickUp API
+  version: v2
+  description: ClickUp API for managing workspaces, spaces, folders, lists, and tasks. Hierarchical data model — teams (workspaces) > spaces > folders > lists > tasks.
+
+servers:
+  - url: https://api.clickup.com/api/v2
+
+security:
+  - bearerAuth: []
+
+x-mug-rate-limits:
+  requests: 100
+  interval: 1m
+
+paths:
+  /team:
+    get:
+      operationId: listTeams
+      summary: List authorized teams (workspaces)
+      responses:
+        '200':
+          description: List of teams
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  teams:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Team'
+
+  /team/{team_id}:
+    get:
+      operationId: getTeam
+      summary: Get a team by ID
+      parameters:
+        - name: team_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Team detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  team:
+                    $ref: '#/components/schemas/Team'
+
+  /team/{team_id}/space:
+    get:
+      operationId: listSpaces
+      summary: List spaces in a team
+      parameters:
+        - name: team_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: List of spaces
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spaces:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Space'
+    post:
+      operationId: createSpace
+      summary: Create a space in a team
+      parameters:
+        - name: team_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                multiple_assignees:
+                  type: boolean
+                features:
+                  type: object
+              required:
+                - name
+      responses:
+        '200':
+          description: Created space
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Space'
+
+  /space/{space_id}:
+    get:
+      operationId: getSpace
+      summary: Get a space by ID
+      parameters:
+        - name: space_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Space detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Space'
+
+  /space/{space_id}/folder:
+    get:
+      operationId: listFolders
+      summary: List folders in a space
+      parameters:
+        - name: space_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: List of folders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  folders:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Folder'
+    post:
+      operationId: createFolder
+      summary: Create a folder in a space
+      parameters:
+        - name: space_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+              required:
+                - name
+      responses:
+        '200':
+          description: Created folder
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+
+  /folder/{folder_id}:
+    get:
+      operationId: getFolder
+      summary: Get a folder by ID
+      parameters:
+        - name: folder_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Folder detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+
+  /folder/{folder_id}/list:
+    get:
+      operationId: listListsInFolder
+      summary: List lists in a folder
+      parameters:
+        - name: folder_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: List of lists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lists:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/List'
+    post:
+      operationId: createListInFolder
+      summary: Create a list in a folder
+      parameters:
+        - name: folder_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                content:
+                  type: string
+                status:
+                  type: string
+              required:
+                - name
+      responses:
+        '200':
+          description: Created list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/List'
+
+  /list/{list_id}:
+    get:
+      operationId: getList
+      summary: Get a list by ID
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/List'
+
+  /list/{list_id}/task:
+    get:
+      operationId: listTasks
+      summary: List tasks in a list
+      x-mug-pagination:
+        style: page
+        param: page
+        description: 0-indexed page number. Returns up to 100 tasks per page.
+      x-mug-sync:
+        style: parameter
+        param: date_updated_gt
+        format: unix_ms
+        description: Filter tasks updated after this Unix timestamp in milliseconds
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+          description: Page number (0-indexed)
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: include_closed
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: date_updated_gt
+          in: query
+          schema:
+            type: integer
+          description: Unix timestamp in milliseconds — filter tasks updated after this time
+        - name: order_by
+          in: query
+          schema:
+            type: string
+            enum: [id, created, updated, due_date]
+        - name: subtasks
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+                  last_page:
+                    type: boolean
+                    description: True when this is the last page of results
+    post:
+      operationId: createTask
+      summary: Create a task in a list
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                status:
+                  type: string
+                priority:
+                  type: integer
+                  description: 1=Urgent, 2=High, 3=Normal, 4=Low
+                due_date:
+                  type: integer
+                  description: Unix timestamp in milliseconds
+                assignees:
+                  type: array
+                  items:
+                    type: integer
+                tags:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - name
+      responses:
+        '200':
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+
+  /task/{task_id}:
+    get:
+      operationId: getTask
+      summary: Get a task by ID
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: include_subtasks
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Task detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+    put:
+      operationId: updateTask
+      summary: Update a task
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                status:
+                  type: string
+                priority:
+                  type: integer
+                due_date:
+                  type: integer
+                assignees:
+                  type: object
+                  properties:
+                    add:
+                      type: array
+                      items:
+                        type: integer
+                    rem:
+                      type: array
+                      items:
+                        type: integer
+      responses:
+        '200':
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+    delete:
+      operationId: deleteTask
+      summary: Delete a task
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Task deleted
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: ClickUp personal API token or OAuth access token
+
+  schemas:
+    Team:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+        avatar:
+          type: string
+          nullable: true
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              user:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  username:
+                    type: string
+                  email:
+                    type: string
+
+    Space:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        private:
+          type: boolean
+        statuses:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+              color:
+                type: string
+        archived:
+          type: boolean
+
+    Folder:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        hidden:
+          type: boolean
+        space:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        lists:
+          type: array
+          items:
+            $ref: '#/components/schemas/List'
+
+    List:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        content:
+          type: string
+        status:
+          type: object
+          properties:
+            status:
+              type: string
+            color:
+              type: string
+        folder:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        space:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        task_count:
+          type: integer
+          nullable: true
+
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          type: object
+          properties:
+            status:
+              type: string
+            color:
+              type: string
+            type:
+              type: string
+        priority:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            priority:
+              type: string
+            color:
+              type: string
+        date_created:
+          type: string
+          description: Unix timestamp in milliseconds
+        date_updated:
+          type: string
+          description: Unix timestamp in milliseconds
+        due_date:
+          type: string
+          nullable: true
+          description: Unix timestamp in milliseconds
+        assignees:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              username:
+                type: string
+              email:
+                type: string
+        tags:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              tag_fg:
+                type: string
+              tag_bg:
+                type: string
+        list:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        folder:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        space:
+          type: object
+          properties:
+            id:
+              type: string
+        url:
+          type: string
+          description: Web URL for the task in ClickUp

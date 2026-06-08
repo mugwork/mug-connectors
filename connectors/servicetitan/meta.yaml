@@ -1,0 +1,8 @@
+name: ServiceTitan
+slug: servicetitan
+hasApi: true
+apiType: rest
+docsUrl: https://developer.servicetitan.io/
+auth: bearer
+tier: 2
+notes: Complex auth — requires ST-App-Key header, client_id + client_secret for OAuth2 client credentials token exchange. Tenant ID is part of all paths. Primary audience is field service businesses (HVAC, plumbing, electrical). Most list endpoints support modifiedOnOrAfter for incremental sync. Rate limits vary by endpoint, typically 10 req/s.

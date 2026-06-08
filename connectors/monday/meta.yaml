@@ -1,0 +1,8 @@
+name: Monday
+slug: monday
+hasApi: true
+apiType: graphql
+docsUrl: https://developer.monday.com/api-reference
+auth: bearer
+tier: 2
+notes: GraphQL API — scaffold output needs manual conversion to GraphQL queries. Rate limit is 10,000,000 complexity points per minute. API token passed as Authorization bearer header. All queries go to single endpoint POST /v2 but are represented here as REST-like paths for scaffold compatibility.

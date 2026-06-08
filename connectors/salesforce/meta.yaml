@@ -1,0 +1,8 @@
+name: Salesforce
+slug: salesforce
+hasApi: true
+apiType: rest
+docsUrl: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest
+auth: oauth2
+tier: 1
+notes: Instance-specific base URL (e.g. yourorg.my.salesforce.com). Rate limits vary by org edition, typically 100,000 requests per 24 hours. SOQL query endpoint supports incremental sync via LastModifiedDate filter. OAuth token URL is https://login.salesforce.com/services/oauth2/token.

@@ -1,0 +1,8 @@
+name: ClickUp
+slug: clickup
+hasApi: true
+apiType: rest
+docsUrl: https://clickup.com/api
+auth: bearer
+tier: 1
+notes: Rate limit 100 requests per minute. Hierarchical data model — teams (workspaces) contain spaces, spaces contain folders, folders contain lists, lists contain tasks. Page-based pagination is 0-indexed.

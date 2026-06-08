@@ -1,0 +1,8 @@
+name: Google Sheets
+slug: google-sheets
+hasApi: true
+apiType: rest
+docsUrl: https://developers.google.com/sheets/api/reference/rest
+auth: oauth2
+tier: 1
+notes: OAuth2 required — configure Google Cloud project with Sheets API enabled. Rate limit 60 read and 60 write requests per minute per user. No incremental sync — full read each time. Range notation uses A1 format (e.g. "Sheet1!A1:Z1000"). Meta-schema connector — sheet names and column headers are user-defined, discovered via spreadsheet metadata endpoint.

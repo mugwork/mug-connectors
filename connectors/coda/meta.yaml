@@ -1,0 +1,8 @@
+name: Coda
+slug: coda
+hasApi: true
+apiType: rest
+docsUrl: https://coda.io/developers/apis/v1
+auth: bearer
+tier: 1
+notes: Rate limit 10 requests per 6 seconds. API token auth. Row values keyed by column ID or name in a values object. Supports upsert via POST to rows endpoint. Cursor-based pagination with pageToken/nextPageToken. Incremental sync via sortBy updatedAt. Meta-schema connector — table and column names are user-defined, discovered via tables and columns endpoints.

@@ -1,0 +1,347 @@
+openapi: 3.0.0
+info:
+  title: SmartSuite API
+  version: v1
+  description: SmartSuite work management API. Solutions contain apps (tables) with user-defined fields. Records are accessed via POST for listing (with filter/sort in body).
+
+servers:
+  - url: https://app.smartsuite.com/api/v1
+
+security:
+  - apiToken: []
+
+x-mug-rate-limits:
+  requests: 60
+  interval: 60s
+
+x-mug-required-headers:
+  - name: Account-Id
+    description: SmartSuite account ID, required on all requests
+
+paths:
+  /solutions:
+    get:
+      operationId: listSolutions
+      summary: List solutions (workspaces)
+      responses:
+        '200':
+          description: List of solutions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Solution'
+
+  /solutions/{solutionId}:
+    get:
+      operationId: getSolution
+      summary: Get a solution by ID
+      parameters:
+        - name: solutionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Solution detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Solution'
+
+  /applications:
+    get:
+      operationId: listApplications
+      summary: List apps (tables) in a solution
+      parameters:
+        - name: solution_id
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Filter apps by solution ID
+      responses:
+        '200':
+          description: List of apps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+
+  /applications/{appId}:
+    get:
+      operationId: getApplication
+      summary: Get an app (table) with field definitions
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: App detail with field schema
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+
+  /applications/{appId}/records/list:
+    post:
+      operationId: listRecords
+      summary: List records in an app (POST with filter/sort in body)
+      x-mug-pagination:
+        style: offset
+        paramIn: body
+        offsetParam: offset
+        limitParam: limit
+        totalPath: total
+      x-mug-sync:
+        style: filter
+        description: Include filter on sys_updated_at field in request body to sync incrementally. Use operator "is_after" with ISO 8601 timestamp.
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filter:
+                  type: object
+                  description: Filter criteria — use sys_updated_at with operator "is_after" for incremental sync
+                  properties:
+                    operator:
+                      type: string
+                      enum: [and, or]
+                    fields:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          field:
+                            type: string
+                          comparison:
+                            type: string
+                            enum: [is_after, is_before, is, is_not, contains, not_contains, is_empty, is_not_empty]
+                          value:
+                            type: string
+                sort:
+                  type: array
+                  description: Sort criteria
+                  items:
+                    type: object
+                    properties:
+                      field:
+                        type: string
+                      direction:
+                        type: string
+                        enum: [asc, desc]
+                offset:
+                  type: integer
+                  default: 0
+                  description: Number of records to skip
+                limit:
+                  type: integer
+                  default: 25
+                  maximum: 100
+                  description: Number of records to return
+      responses:
+        '200':
+          description: Paginated list of records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Record'
+                  total:
+                    type: integer
+                    description: Total number of matching records
+
+  /applications/{appId}/records/{recordId}:
+    get:
+      operationId: getRecord
+      summary: Get a single record
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Record detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+    patch:
+      operationId: updateRecord
+      summary: Update a record
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Object with field slugs as keys and new values
+              additionalProperties: true
+      responses:
+        '200':
+          description: Updated record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+    delete:
+      operationId: deleteRecord
+      summary: Delete a record
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Record deleted
+
+  /applications/{appId}/records:
+    post:
+      operationId: createRecord
+      summary: Create a record
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Object with field slugs as keys and values
+              additionalProperties: true
+      responses:
+        '200':
+          description: Created record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+
+components:
+  securitySchemes:
+    apiToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: "API key passed as: Authorization: Token <api_key>"
+
+  schemas:
+    Solution:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        slug:
+          type: string
+        applications:
+          type: array
+          items:
+            type: string
+          description: List of app IDs in this solution
+
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        solution_id:
+          type: string
+        structure:
+          type: array
+          description: Field definitions for this app
+          items:
+            $ref: '#/components/schemas/Field'
+
+    Field:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: Field identifier used in record data
+        label:
+          type: string
+          description: Human-readable field name
+        field_type:
+          type: string
+          description: Field type (text, number, date, status, linked_record, etc.)
+        params:
+          type: object
+          description: Type-specific field configuration
+          additionalProperties: true
+
+    Record:
+      type: object
+      properties:
+        id:
+          type: string
+        application_id:
+          type: string
+        sys_created_at:
+          type: string
+          format: date-time
+        sys_updated_at:
+          type: string
+          format: date-time
+        sys_created_by:
+          type: string
+        sys_updated_by:
+          type: string
+      additionalProperties: true
+      description: Record fields are dynamic — keys are field slugs from the app schema

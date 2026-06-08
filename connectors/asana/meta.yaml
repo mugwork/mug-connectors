@@ -1,0 +1,8 @@
+name: Asana
+slug: asana
+hasApi: true
+apiType: rest
+docsUrl: https://developers.asana.com/docs
+auth: bearer
+tier: 1
+notes: "Rate limit 1500 requests per minute. All responses wrapped in data array. Cursor-based pagination uses offset param with next_page.offset in response. Tasks support modified_since for incremental sync."

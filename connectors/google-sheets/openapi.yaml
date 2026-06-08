@@ -1,0 +1,595 @@
+openapi: 3.0.0
+info:
+  title: Google Sheets API
+  version: v4
+  description: >
+    Meta-schema connector for Google Sheets. Covers spreadsheet metadata discovery
+    (sheets, properties), cell value reads/writes, row appending, and batch
+    structural updates. Sheet names and column headers are user-defined —
+    resolved at build time by the AI coding agent.
+
+servers:
+  - url: https://sheets.googleapis.com/v4
+
+x-mug-rate-limits:
+  read:
+    requests: 60
+    period: 1m
+    scope: per-user
+  write:
+    requests: 60
+    period: 1m
+    scope: per-user
+
+security:
+  - oauth2: []
+
+paths:
+  # ── Spreadsheet Metadata ──────────────────────────────────────────────
+
+  /spreadsheets/{spreadsheetId}:
+    get:
+      operationId: getSpreadsheet
+      summary: Get spreadsheet metadata
+      description: >
+        Returns the spreadsheet's properties, sheets (tabs), and named ranges.
+        Use this to discover sheet names, IDs, and grid dimensions before reading values.
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The spreadsheet ID from the URL
+        - name: includeGridData
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: When true, includes cell data in the response (can be very large)
+        - name: ranges
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+          description: Limit grid data to specific ranges (only relevant when includeGridData=true)
+        - name: fields
+          in: query
+          schema:
+            type: string
+          description: Field mask for partial response (e.g. "sheets.properties")
+      responses:
+        "200":
+          description: Spreadsheet metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Spreadsheet"
+
+  # ── Values API ────────────────────────────────────────────────────────
+
+  /spreadsheets/{spreadsheetId}/values/{range}:
+    get:
+      operationId: getValues
+      summary: Read cell values from a range
+      description: >
+        Returns cell values for the specified range in A1 notation (e.g. "Sheet1!A1:Z1000").
+        Use "Sheet1" to read an entire sheet. Values are returned as a 2D array of strings.
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: range
+          in: path
+          required: true
+          schema:
+            type: string
+          description: A1 notation range (e.g. "Sheet1!A1:Z1000", "Sheet1", "A1:B10")
+        - name: majorDimension
+          in: query
+          schema:
+            type: string
+            enum: [ROWS, COLUMNS]
+            default: ROWS
+          description: Whether values are grouped by row or column
+        - name: valueRenderOption
+          in: query
+          schema:
+            type: string
+            enum: [FORMATTED_VALUE, UNFORMATTED_VALUE, FORMULA]
+            default: FORMATTED_VALUE
+          description: How values should be rendered
+        - name: dateTimeRenderOption
+          in: query
+          schema:
+            type: string
+            enum: [SERIAL_NUMBER, FORMATTED_STRING]
+            default: SERIAL_NUMBER
+          description: How dates/times should be rendered
+      responses:
+        "200":
+          description: Cell values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValueRange"
+
+    put:
+      operationId: updateValues
+      summary: Update cell values in a range
+      description: >
+        Writes values to the specified range. Existing values in the range are overwritten.
+        The valueInputOption parameter controls whether values are parsed or stored raw.
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: range
+          in: path
+          required: true
+          schema:
+            type: string
+          description: A1 notation range to write to
+        - name: valueInputOption
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [RAW, USER_ENTERED]
+          description: RAW stores values as-is. USER_ENTERED parses as if typed into the UI (formulas, dates, etc.)
+        - name: includeValuesInResponse
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: responseValueRenderOption
+          in: query
+          schema:
+            type: string
+            enum: [FORMATTED_VALUE, UNFORMATTED_VALUE, FORMULA]
+        - name: responseDateTimeRenderOption
+          in: query
+          schema:
+            type: string
+            enum: [SERIAL_NUMBER, FORMATTED_STRING]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValueRange"
+      responses:
+        "200":
+          description: Update result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateValuesResponse"
+
+  # ── Append API ────────────────────────────────────────────────────────
+
+  /spreadsheets/{spreadsheetId}/values/{range}:append:
+    post:
+      operationId: appendValues
+      summary: Append rows to a sheet
+      description: >
+        Appends values after the last row of data in the specified range.
+        The range is used to find the table to append to — values are always
+        added after existing data, not at the literal range position.
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: range
+          in: path
+          required: true
+          schema:
+            type: string
+          description: A1 notation range identifying the table (e.g. "Sheet1!A:Z")
+        - name: valueInputOption
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [RAW, USER_ENTERED]
+        - name: insertDataOption
+          in: query
+          schema:
+            type: string
+            enum: [OVERWRITE, INSERT_ROWS]
+            default: OVERWRITE
+          description: INSERT_ROWS inserts new rows for the data, OVERWRITE writes over existing empty rows
+        - name: includeValuesInResponse
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: responseValueRenderOption
+          in: query
+          schema:
+            type: string
+            enum: [FORMATTED_VALUE, UNFORMATTED_VALUE, FORMULA]
+        - name: responseDateTimeRenderOption
+          in: query
+          schema:
+            type: string
+            enum: [SERIAL_NUMBER, FORMATTED_STRING]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValueRange"
+      responses:
+        "200":
+          description: Append result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppendValuesResponse"
+
+  # ── Batch Update API ──────────────────────────────────────────────────
+
+  /spreadsheets/{spreadsheetId}:batchUpdate:
+    post:
+      operationId: batchUpdate
+      summary: Batch structural updates to a spreadsheet
+      description: >
+        Applies one or more structural updates to the spreadsheet: add/delete sheets,
+        rename sheets, resize grids, merge cells, format cells, add charts, etc.
+        This is NOT for cell values — use the Values API for that.
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - requests
+              properties:
+                requests:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Request"
+                  description: List of update requests to apply in order
+                includeSpreadsheetInResponse:
+                  type: boolean
+                  default: false
+                responseRanges:
+                  type: array
+                  items:
+                    type: string
+                  description: Ranges to include if includeSpreadsheetInResponse is true
+                responseIncludeGridData:
+                  type: boolean
+                  default: false
+      responses:
+        "200":
+          description: Batch update result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spreadsheetId:
+                    type: string
+                  replies:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                    description: One reply per request, in order
+                  updatedSpreadsheet:
+                    $ref: "#/components/schemas/Spreadsheet"
+
+  # ── Batch Get Values ──────────────────────────────────────────────────
+
+  /spreadsheets/{spreadsheetId}/values:batchGet:
+    get:
+      operationId: batchGetValues
+      summary: Read values from multiple ranges in one request
+      description: >
+        Returns values for multiple ranges in a single API call. More efficient
+        than multiple getValues calls when reading from several sheets or ranges.
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: ranges
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: List of A1 notation ranges to read
+        - name: majorDimension
+          in: query
+          schema:
+            type: string
+            enum: [ROWS, COLUMNS]
+            default: ROWS
+        - name: valueRenderOption
+          in: query
+          schema:
+            type: string
+            enum: [FORMATTED_VALUE, UNFORMATTED_VALUE, FORMULA]
+        - name: dateTimeRenderOption
+          in: query
+          schema:
+            type: string
+            enum: [SERIAL_NUMBER, FORMATTED_STRING]
+      responses:
+        "200":
+          description: Values from multiple ranges
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spreadsheetId:
+                    type: string
+                  valueRanges:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ValueRange"
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: >
+        Google OAuth2. Requires a Google Cloud project with the Sheets API enabled.
+        Scopes control read vs write access.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://accounts.google.com/o/oauth2/v2/auth
+          tokenUrl: https://oauth2.googleapis.com/token
+          refreshUrl: https://oauth2.googleapis.com/token
+          scopes:
+            https://www.googleapis.com/auth/spreadsheets.readonly: Read-only access to sheets
+            https://www.googleapis.com/auth/spreadsheets: Full read/write access to sheets
+            https://www.googleapis.com/auth/drive.readonly: Read-only access to file metadata (for listing spreadsheets)
+
+  schemas:
+    Spreadsheet:
+      type: object
+      properties:
+        spreadsheetId:
+          type: string
+        properties:
+          type: object
+          properties:
+            title:
+              type: string
+            locale:
+              type: string
+            autoRecalc:
+              type: string
+              enum: [ON_CHANGE, MINUTE, HOUR]
+            timeZone:
+              type: string
+            defaultFormat:
+              type: object
+              additionalProperties: true
+        sheets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Sheet"
+        namedRanges:
+          type: array
+          items:
+            $ref: "#/components/schemas/NamedRange"
+        spreadsheetUrl:
+          type: string
+          format: uri
+
+    Sheet:
+      type: object
+      properties:
+        properties:
+          $ref: "#/components/schemas/SheetProperties"
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: Grid data (only present when includeGridData=true)
+
+    SheetProperties:
+      type: object
+      properties:
+        sheetId:
+          type: integer
+          description: Numeric sheet ID (unique within spreadsheet)
+        title:
+          type: string
+          description: Sheet tab name
+        index:
+          type: integer
+          description: Zero-based position of the sheet
+        sheetType:
+          type: string
+          enum: [GRID, OBJECT, DATA_SOURCE]
+        gridProperties:
+          type: object
+          properties:
+            rowCount:
+              type: integer
+            columnCount:
+              type: integer
+            frozenRowCount:
+              type: integer
+            frozenColumnCount:
+              type: integer
+        hidden:
+          type: boolean
+        tabColor:
+          type: object
+          properties:
+            red:
+              type: number
+            green:
+              type: number
+            blue:
+              type: number
+            alpha:
+              type: number
+        tabColorStyle:
+          type: object
+          additionalProperties: true
+
+    NamedRange:
+      type: object
+      properties:
+        namedRangeId:
+          type: string
+        name:
+          type: string
+        range:
+          type: object
+          properties:
+            sheetId:
+              type: integer
+            startRowIndex:
+              type: integer
+            endRowIndex:
+              type: integer
+            startColumnIndex:
+              type: integer
+            endColumnIndex:
+              type: integer
+
+    ValueRange:
+      type: object
+      properties:
+        range:
+          type: string
+          description: A1 notation range that was read or to write to
+        majorDimension:
+          type: string
+          enum: [ROWS, COLUMNS]
+        values:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+                - type: string
+                - type: number
+                - type: boolean
+          description: 2D array of cell values — outer array is rows (or columns), inner array is cells
+
+    UpdateValuesResponse:
+      type: object
+      properties:
+        spreadsheetId:
+          type: string
+        updatedRange:
+          type: string
+        updatedRows:
+          type: integer
+        updatedColumns:
+          type: integer
+        updatedCells:
+          type: integer
+        updatedData:
+          $ref: "#/components/schemas/ValueRange"
+
+    AppendValuesResponse:
+      type: object
+      properties:
+        spreadsheetId:
+          type: string
+        tableRange:
+          type: string
+          description: The range of the table that was appended to
+        updates:
+          $ref: "#/components/schemas/UpdateValuesResponse"
+
+    Request:
+      type: object
+      description: >
+        A single structural update request. Only one field should be set.
+        Common request types shown below — see Google Sheets API docs for the full list.
+      properties:
+        addSheet:
+          type: object
+          properties:
+            properties:
+              $ref: "#/components/schemas/SheetProperties"
+        deleteSheet:
+          type: object
+          properties:
+            sheetId:
+              type: integer
+        updateSheetProperties:
+          type: object
+          properties:
+            properties:
+              $ref: "#/components/schemas/SheetProperties"
+            fields:
+              type: string
+              description: Field mask (e.g. "title" to only rename)
+        insertDimension:
+          type: object
+          properties:
+            range:
+              type: object
+              properties:
+                sheetId:
+                  type: integer
+                dimension:
+                  type: string
+                  enum: [ROWS, COLUMNS]
+                startIndex:
+                  type: integer
+                endIndex:
+                  type: integer
+            inheritFromBefore:
+              type: boolean
+        deleteDimension:
+          type: object
+          properties:
+            range:
+              type: object
+              properties:
+                sheetId:
+                  type: integer
+                dimension:
+                  type: string
+                  enum: [ROWS, COLUMNS]
+                startIndex:
+                  type: integer
+                endIndex:
+                  type: integer
+        autoResizeDimensions:
+          type: object
+          properties:
+            dimensions:
+              type: object
+              properties:
+                sheetId:
+                  type: integer
+                dimension:
+                  type: string
+                  enum: [ROWS, COLUMNS]
+                startIndex:
+                  type: integer
+                endIndex:
+                  type: integer

@@ -1,0 +1,8 @@
+name: Airtable
+slug: airtable
+hasApi: true
+apiType: rest
+docsUrl: https://airtable.com/developers/web/api/introduction
+auth: bearer
+tier: 1
+notes: "Rate limit 5 requests per second per base. Personal Access Token auth. Records API wraps responses in { records: [...] } with each record as { id, fields, createdTime }. Batch create/update/delete limited to 10 records per request. Incremental sync via filterByFormula with LAST_MODIFIED_TIME(). Meta-schema connector — table names are user-defined, discovered via Metadata API."

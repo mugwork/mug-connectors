@@ -1,0 +1,1055 @@
+openapi: 3.0.0
+info:
+  title: ServiceTitan API
+  version: v2
+  description: ServiceTitan REST API for field service management — customers, locations, jobs, appointments, invoices, estimates, technicians, and calls. Tenant ID is part of all paths. Primary audience is HVAC, plumbing, and electrical businesses.
+
+servers:
+  - url: https://api.servicetitan.io
+
+security:
+  - bearerAuth: []
+
+x-mug-rate-limits:
+  requests: 10
+  interval: 1s
+
+paths:
+  /crm/v2/tenant/{tenantId}/customers:
+    get:
+      operationId: listCustomers
+      summary: List customers
+      x-mug-pagination:
+        style: cursor
+        param: page
+        pageSize: pageSize
+        cursorPath: continueFrom
+      x-mug-sync:
+        style: parameter
+        param: modifiedOnOrAfter
+        format: iso8601
+        description: Filter customers modified on or after this ISO 8601 timestamp
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ServiceTitan tenant ID
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+        - name: modifiedOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: ISO 8601 timestamp — return customers modified on or after this time
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: [Any, True, False]
+            default: Any
+          description: Filter by active status
+      responses:
+        '200':
+          description: List of customers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+                  hasMore:
+                    type: boolean
+                  continueFrom:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Customer'
+    post:
+      operationId: createCustomer
+      summary: Create a customer
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                type:
+                  type: string
+                  enum: [Residential, Commercial]
+                address:
+                  type: object
+                  properties:
+                    street:
+                      type: string
+                    city:
+                      type: string
+                    state:
+                      type: string
+                    zip:
+                      type: string
+                email:
+                  type: string
+                phoneNumber:
+                  type: string
+              required:
+                - name
+                - type
+      responses:
+        '200':
+          description: Created customer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+
+  /crm/v2/tenant/{tenantId}/customers/{customerId}:
+    get:
+      operationId: getCustomer
+      summary: Get a customer by ID
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Customer detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+    patch:
+      operationId: updateCustomer
+      summary: Update a customer
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                phoneNumber:
+                  type: string
+                active:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated customer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+
+  /crm/v2/tenant/{tenantId}/locations:
+    get:
+      operationId: listLocations
+      summary: List locations (service addresses)
+      x-mug-pagination:
+        style: cursor
+        param: page
+        pageSize: pageSize
+        cursorPath: continueFrom
+      x-mug-sync:
+        style: parameter
+        param: modifiedOnOrAfter
+        format: iso8601
+        description: Filter locations modified on or after this ISO 8601 timestamp
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+        - name: modifiedOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: customerId
+          in: query
+          schema:
+            type: integer
+          description: Filter locations by customer ID
+      responses:
+        '200':
+          description: List of locations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+                  hasMore:
+                    type: boolean
+                  continueFrom:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Location'
+
+  /crm/v2/tenant/{tenantId}/locations/{locationId}:
+    get:
+      operationId: getLocation
+      summary: Get a location by ID
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Location detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Location'
+
+  /jpm/v2/tenant/{tenantId}/jobs:
+    get:
+      operationId: listJobs
+      summary: List jobs
+      x-mug-pagination:
+        style: cursor
+        param: page
+        pageSize: pageSize
+        cursorPath: continueFrom
+      x-mug-sync:
+        style: parameter
+        param: modifiedOnOrAfter
+        format: iso8601
+        description: Filter jobs modified on or after this ISO 8601 timestamp
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+        - name: modifiedOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: jobStatus
+          in: query
+          schema:
+            type: string
+            enum: [Scheduled, InProgress, Hold, Completed, Canceled]
+          description: Filter by job status
+        - name: customerId
+          in: query
+          schema:
+            type: integer
+          description: Filter jobs by customer ID
+        - name: jobNumber
+          in: query
+          schema:
+            type: string
+          description: Filter by job number
+      responses:
+        '200':
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+                  hasMore:
+                    type: boolean
+                  continueFrom:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Job'
+
+  /jpm/v2/tenant/{tenantId}/jobs/{jobId}:
+    get:
+      operationId: getJob
+      summary: Get a job by ID
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Job detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+
+  /jpm/v2/tenant/{tenantId}/appointments:
+    get:
+      operationId: listAppointments
+      summary: List appointments
+      x-mug-pagination:
+        style: cursor
+        param: page
+        pageSize: pageSize
+        cursorPath: continueFrom
+      x-mug-sync:
+        style: parameter
+        param: modifiedOnOrAfter
+        format: iso8601
+        description: Filter appointments modified on or after this ISO 8601 timestamp
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+        - name: modifiedOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: startsOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter appointments starting on or after this date
+        - name: jobId
+          in: query
+          schema:
+            type: integer
+          description: Filter appointments by job ID
+      responses:
+        '200':
+          description: List of appointments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+                  hasMore:
+                    type: boolean
+                  continueFrom:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Appointment'
+
+  /accounting/v2/tenant/{tenantId}/invoices:
+    get:
+      operationId: listInvoices
+      summary: List invoices
+      x-mug-pagination:
+        style: cursor
+        param: page
+        pageSize: pageSize
+        cursorPath: continueFrom
+      x-mug-sync:
+        style: parameter
+        param: modifiedOnOrAfter
+        format: iso8601
+        description: Filter invoices modified on or after this ISO 8601 timestamp
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+        - name: modifiedOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: jobId
+          in: query
+          schema:
+            type: integer
+          description: Filter invoices by job ID
+        - name: customerId
+          in: query
+          schema:
+            type: integer
+          description: Filter invoices by customer ID
+      responses:
+        '200':
+          description: List of invoices
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+                  hasMore:
+                    type: boolean
+                  continueFrom:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Invoice'
+
+  /accounting/v2/tenant/{tenantId}/invoices/{invoiceId}:
+    get:
+      operationId: getInvoice
+      summary: Get an invoice by ID
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Invoice detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+
+  /sales/v2/tenant/{tenantId}/estimates:
+    get:
+      operationId: listEstimates
+      summary: List estimates
+      x-mug-pagination:
+        style: cursor
+        param: page
+        pageSize: pageSize
+        cursorPath: continueFrom
+      x-mug-sync:
+        style: parameter
+        param: modifiedOnOrAfter
+        format: iso8601
+        description: Filter estimates modified on or after this ISO 8601 timestamp
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+        - name: modifiedOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: jobId
+          in: query
+          schema:
+            type: integer
+          description: Filter estimates by job ID
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Open, Sold, Dismissed]
+          description: Filter by estimate status
+      responses:
+        '200':
+          description: List of estimates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+                  hasMore:
+                    type: boolean
+                  continueFrom:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Estimate'
+
+  /settings/v2/tenant/{tenantId}/members:
+    get:
+      operationId: listMembers
+      summary: List technicians and staff members
+      x-mug-pagination:
+        style: cursor
+        param: page
+        pageSize: pageSize
+        cursorPath: continueFrom
+      x-mug-sync:
+        style: parameter
+        param: modifiedOnOrAfter
+        format: iso8601
+        description: Filter members modified on or after this ISO 8601 timestamp
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+        - name: modifiedOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: [Any, True, False]
+            default: Any
+      responses:
+        '200':
+          description: List of members
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+                  hasMore:
+                    type: boolean
+                  continueFrom:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Member'
+
+  /settings/v2/tenant/{tenantId}/members/{memberId}:
+    get:
+      operationId: getMember
+      summary: Get a member by ID
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Member detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+
+  /telecom/v2/tenant/{tenantId}/calls:
+    get:
+      operationId: listCalls
+      summary: List phone calls
+      x-mug-pagination:
+        style: cursor
+        param: page
+        pageSize: pageSize
+        cursorPath: continueFrom
+      x-mug-sync:
+        style: parameter
+        param: modifiedOnOrAfter
+        format: iso8601
+        description: Filter calls modified on or after this ISO 8601 timestamp
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+        - name: modifiedOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: createdOnOrAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter calls created on or after this date
+      responses:
+        '200':
+          description: List of calls
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+                  hasMore:
+                    type: boolean
+                  continueFrom:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Call'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: OAuth2 access token obtained via client credentials flow. Requires ST-App-Key header with app key on all requests.
+
+  schemas:
+    Customer:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [Residential, Commercial]
+        email:
+          type: string
+          nullable: true
+        phoneNumber:
+          type: string
+          nullable: true
+        address:
+          type: object
+          properties:
+            street:
+              type: string
+            city:
+              type: string
+            state:
+              type: string
+            zip:
+              type: string
+        active:
+          type: boolean
+        balance:
+          type: number
+          format: double
+        createdOn:
+          type: string
+          format: date-time
+        modifiedOn:
+          type: string
+          format: date-time
+
+    Location:
+      type: object
+      properties:
+        id:
+          type: integer
+        customerId:
+          type: integer
+        name:
+          type: string
+        address:
+          type: object
+          properties:
+            street:
+              type: string
+            city:
+              type: string
+            state:
+              type: string
+            zip:
+              type: string
+        taxZoneId:
+          type: integer
+          nullable: true
+        createdOn:
+          type: string
+          format: date-time
+        modifiedOn:
+          type: string
+          format: date-time
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: integer
+        jobNumber:
+          type: string
+        customerId:
+          type: integer
+        locationId:
+          type: integer
+        jobStatus:
+          type: string
+          enum: [Scheduled, InProgress, Hold, Completed, Canceled]
+        summary:
+          type: string
+          nullable: true
+        jobTypeId:
+          type: integer
+          nullable: true
+        businessUnitId:
+          type: integer
+          nullable: true
+        priority:
+          type: string
+          enum: [Normal, Urgent, Emergency]
+        totalAmount:
+          type: number
+          format: double
+        createdOn:
+          type: string
+          format: date-time
+        modifiedOn:
+          type: string
+          format: date-time
+        completedOn:
+          type: string
+          format: date-time
+          nullable: true
+
+    Appointment:
+      type: object
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        appointmentNumber:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [Scheduled, Dispatched, Working, Done, Canceled]
+        assignedTechnicianIds:
+          type: array
+          items:
+            type: integer
+        arrivalWindowStart:
+          type: string
+          format: date-time
+          nullable: true
+        arrivalWindowEnd:
+          type: string
+          format: date-time
+          nullable: true
+        createdOn:
+          type: string
+          format: date-time
+        modifiedOn:
+          type: string
+          format: date-time
+
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        customerId:
+          type: integer
+        invoiceNumber:
+          type: string
+        subtotal:
+          type: number
+          format: double
+        tax:
+          type: number
+          format: double
+        total:
+          type: number
+          format: double
+        balance:
+          type: number
+          format: double
+        status:
+          type: string
+          enum: [Pending, Posted, Exported]
+        invoiceDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+          nullable: true
+        createdOn:
+          type: string
+          format: date-time
+        modifiedOn:
+          type: string
+          format: date-time
+
+    Estimate:
+      type: object
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        name:
+          type: string
+        status:
+          type: object
+          properties:
+            value:
+              type: string
+              enum: [Open, Sold, Dismissed]
+            name:
+              type: string
+        subtotal:
+          type: number
+          format: double
+        total:
+          type: number
+          format: double
+        soldOn:
+          type: string
+          format: date-time
+          nullable: true
+        createdOn:
+          type: string
+          format: date-time
+        modifiedOn:
+          type: string
+          format: date-time
+
+    Member:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        phoneNumber:
+          type: string
+          nullable: true
+        role:
+          type: string
+          nullable: true
+        businessUnitId:
+          type: integer
+          nullable: true
+        active:
+          type: boolean
+        loginName:
+          type: string
+          nullable: true
+        createdOn:
+          type: string
+          format: date-time
+        modifiedOn:
+          type: string
+          format: date-time
+
+    Call:
+      type: object
+      properties:
+        id:
+          type: integer
+        duration:
+          type: string
+          description: Call duration in HH:MM:SS format
+        from:
+          type: string
+          description: Caller phone number
+        to:
+          type: string
+          description: Called phone number
+        direction:
+          type: string
+          enum: [Inbound, Outbound]
+        callType:
+          type: string
+          nullable: true
+        customerId:
+          type: integer
+          nullable: true
+        reasonId:
+          type: integer
+          nullable: true
+        recordingUrl:
+          type: string
+          format: uri
+          nullable: true
+        createdOn:
+          type: string
+          format: date-time
+        modifiedOn:
+          type: string
+          format: date-time

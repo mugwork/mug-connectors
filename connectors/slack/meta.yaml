@@ -1,0 +1,8 @@
+name: Slack
+slug: slack
+hasApi: true
+apiType: rest
+docsUrl: https://api.slack.com/methods
+auth: bearer
+tier: 1
+notes: Bot token (xoxb- prefix) passed as Authorization bearer header. Rate limits are tier-based per method — most list methods are Tier 2 (20 requests per minute). Uses dot-notation method names as URL paths. No incremental sync support (no modified_since filtering). Read-only connector for users and channels.

@@ -1,0 +1,365 @@
+openapi: 3.0.0
+info:
+  title: Zite Database API
+  version: v1
+  description: Zite database API for managing databases, tables, and records. Databases contain tables with user-defined field schemas. Meta-schema connector — table names and fields are user-defined.
+
+servers:
+  - url: https://api.zite.com/v1
+
+security:
+  - bearerAuth: []
+
+x-mug-rate-limits:
+  requests: 60
+  interval: 60s
+
+paths:
+  /databases:
+    get:
+      operationId: listDatabases
+      summary: List databases
+      responses:
+        '200':
+          description: List of databases
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Database'
+
+  /databases/{databaseId}:
+    get:
+      operationId: getDatabase
+      summary: Get database info
+      parameters:
+        - name: databaseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Database detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Database'
+
+  /databases/{databaseId}/tables:
+    get:
+      operationId: listTables
+      summary: List tables in a database
+      parameters:
+        - name: databaseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of tables
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Table'
+
+  /databases/{databaseId}/tables/{tableId}:
+    get:
+      operationId: getTable
+      summary: Get table info with field definitions
+      parameters:
+        - name: databaseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Table detail with field schema
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Table'
+
+  /databases/{databaseId}/tables/{tableId}/records:
+    get:
+      operationId: listRecords
+      summary: List records in a table
+      x-mug-pagination:
+        style: offset
+        offsetParam: offset
+        limitParam: limit
+      x-mug-sync:
+        style: filter
+        description: Use modified_after query param with ISO 8601 timestamp for incremental sync
+      parameters:
+        - name: databaseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+          description: Number of records to skip
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+          description: Number of records to return
+        - name: modified_after
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: ISO 8601 timestamp — return only records modified after this time
+        - name: sort
+          in: query
+          schema:
+            type: string
+          description: "Sort field and direction, e.g. created_at:desc"
+      responses:
+        '200':
+          description: Paginated list of records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Record'
+                  total:
+                    type: integer
+                    description: Total number of matching records
+                  offset:
+                    type: integer
+                  limit:
+                    type: integer
+    post:
+      operationId: createRecord
+      summary: Create a record
+      parameters:
+        - name: databaseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fields:
+                  type: object
+                  additionalProperties: true
+                  description: Field values keyed by field name or ID
+      responses:
+        '201':
+          description: Created record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+
+  /databases/{databaseId}/tables/{tableId}/records/{recordId}:
+    get:
+      operationId: getRecord
+      summary: Get a single record
+      parameters:
+        - name: databaseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Record detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+    patch:
+      operationId: updateRecord
+      summary: Update a record
+      parameters:
+        - name: databaseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fields:
+                  type: object
+                  additionalProperties: true
+                  description: Field values to update
+      responses:
+        '200':
+          description: Updated record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+    delete:
+      operationId: deleteRecord
+      summary: Delete a record
+      parameters:
+        - name: databaseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Record deleted
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Zite API key
+
+  schemas:
+    Database:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        tables_count:
+          type: integer
+
+    Table:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        database_id:
+          type: string
+        fields:
+          type: array
+          description: Field definitions for this table
+          items:
+            $ref: '#/components/schemas/Field'
+        records_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Field:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: Human-readable field name
+        type:
+          type: string
+          description: Field type (text, number, date, boolean, select, multi_select, url, email, relation, etc.)
+        required:
+          type: boolean
+        options:
+          type: object
+          additionalProperties: true
+          description: Type-specific configuration (e.g. select options, relation config)
+
+    Record:
+      type: object
+      properties:
+        id:
+          type: string
+        table_id:
+          type: string
+        fields:
+          type: object
+          additionalProperties: true
+          description: Field values keyed by field name or ID
+        created_at:
+          type: string
+          format: date-time
+        modified_at:
+          type: string
+          format: date-time

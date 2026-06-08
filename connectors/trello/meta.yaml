@@ -1,0 +1,8 @@
+name: Trello
+slug: trello
+hasApi: true
+apiType: rest
+docsUrl: https://developer.atlassian.com/cloud/trello/rest/
+auth: api-key
+tier: 1
+notes: Requires both API key and token as query params (key and token). Rate limit 100 requests per 10 seconds per token, 300 per 10 seconds per API key. Cards support since parameter for incremental sync by modification date.

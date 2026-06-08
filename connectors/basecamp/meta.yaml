@@ -1,0 +1,8 @@
+name: Basecamp
+slug: basecamp
+hasApi: true
+apiType: rest
+docsUrl: https://github.com/basecamp/bc3-api
+auth: oauth2
+tier: 1
+notes: OAuth2 required. Account ID is part of the base URL. All endpoints have .json suffix. Rate limit 50 requests per 10 seconds per token — 429 with Retry-After header. Pagination via Link header with rel="next". No built-in modified_since filtering.

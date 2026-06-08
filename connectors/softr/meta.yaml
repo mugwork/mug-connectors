@@ -1,0 +1,8 @@
+name: Softr
+slug: softr
+hasApi: true
+apiType: rest
+docsUrl: https://docs.softr.io/softr-api/softr-database-api
+auth: bearer
+tier: 2
+notes: Requires both Softr-Api-Key and Softr-Domain headers. Table name is passed as a query param, not in the path — flat API surface. Meta-schema connector — table schemas are user-defined. No known incremental sync support.

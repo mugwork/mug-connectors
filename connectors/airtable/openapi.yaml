@@ -1,0 +1,456 @@
+openapi: 3.0.0
+info:
+  title: Airtable API
+  version: "0.1"
+  description: >
+    Meta-schema connector for Airtable. Covers the Metadata API (discover bases,
+    tables, fields) and the Records API (CRUD on any user-defined table).
+    Table names are user-specific — resolved at build time by the AI coding agent.
+
+servers:
+  - url: https://api.airtable.com/v0
+
+x-mug-rate-limits:
+  requests: 5
+  period: 1s
+  scope: per-base
+  notes: Rate limit is per base, not per token. Batch operations count as one request.
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ── Metadata API ──────────────────────────────────────────────────────
+
+  /meta/bases:
+    get:
+      operationId: listBases
+      summary: List all bases accessible to the token
+      description: Returns all bases the authenticated user can access. Use this to discover base IDs before querying tables.
+      x-mug-pagination:
+        style: offset
+        requestParam: offset
+        responsePath: offset
+      responses:
+        "200":
+          description: List of bases
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bases:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Base"
+                  offset:
+                    type: string
+                    description: Pass as offset query param to fetch the next page
+
+  /meta/bases/{baseId}/tables:
+    get:
+      operationId: listTables
+      summary: List all tables in a base
+      description: Returns table metadata including field definitions, views, and primary field. Use this to discover user-defined table structure.
+      parameters:
+        - name: baseId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The ID of the base (e.g. "appXXXXXXXXXXXXXX")
+      responses:
+        "200":
+          description: List of tables with field definitions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tables:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Table"
+
+  # ── Records API ───────────────────────────────────────────────────────
+
+  /{baseId}/{tableIdOrName}:
+    get:
+      operationId: listRecords
+      summary: List records in a table
+      description: Returns paginated records from a table. Supports filtering via formula, field selection, sorting, and view scoping.
+      parameters:
+        - name: baseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Table ID (tblXXX) or URL-encoded table name
+        - name: fields[]
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+          description: Only return specific fields
+        - name: filterByFormula
+          in: query
+          schema:
+            type: string
+          description: Airtable formula to filter records (e.g. "LAST_MODIFIED_TIME() > '2024-01-01'")
+        - name: maxRecords
+          in: query
+          schema:
+            type: integer
+          description: Maximum total records to return
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            maximum: 100
+          description: Number of records per page (max 100)
+        - name: sort[0][field]
+          in: query
+          schema:
+            type: string
+          description: Field name or ID to sort by
+        - name: sort[0][direction]
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: view
+          in: query
+          schema:
+            type: string
+          description: View ID or name to scope the request
+        - name: offset
+          in: query
+          schema:
+            type: string
+          description: Pagination cursor from previous response
+        - name: returnFieldsByFieldId
+          in: query
+          schema:
+            type: boolean
+          description: When true, field keys in records use field IDs instead of names
+        - name: cellFormat
+          in: query
+          schema:
+            type: string
+            enum: [json, string]
+          description: Format for cell values
+        - name: timeZone
+          in: query
+          schema:
+            type: string
+          description: Timezone for date formatting (e.g. "America/New_York")
+        - name: userLocale
+          in: query
+          schema:
+            type: string
+          description: Locale for formatting (e.g. "en-us")
+      x-mug-pagination:
+        style: offset
+        requestParam: offset
+        responsePath: offset
+      x-mug-sync:
+        strategy: filter
+        filterParam: filterByFormula
+        filterTemplate: "IS_AFTER(LAST_MODIFIED_TIME(), '{since}')"
+        timestampFormat: iso8601
+      responses:
+        "200":
+          description: Paginated list of records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Record"
+                  offset:
+                    type: string
+                    description: Pagination cursor — pass as offset query param for next page
+
+    post:
+      operationId: createRecords
+      summary: Create records in a table (batch, up to 10)
+      description: Creates up to 10 records in a single request. Each record is an object with a fields property.
+      parameters:
+        - name: baseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - records
+              properties:
+                records:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: object
+                    required:
+                      - fields
+                    properties:
+                      fields:
+                        type: object
+                        additionalProperties: true
+                        description: Field name/ID to value mapping
+                typecast:
+                  type: boolean
+                  description: When true, Airtable auto-converts string values to appropriate cell types
+                returnFieldsByFieldId:
+                  type: boolean
+      responses:
+        "200":
+          description: Created records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Record"
+
+    patch:
+      operationId: updateRecords
+      summary: Update records in a table (batch, up to 10)
+      description: Updates up to 10 records. Each record must include its ID. Fields not included are left unchanged (merge semantics).
+      parameters:
+        - name: baseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - records
+              properties:
+                records:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: object
+                    required:
+                      - id
+                      - fields
+                    properties:
+                      id:
+                        type: string
+                        description: Record ID (recXXX)
+                      fields:
+                        type: object
+                        additionalProperties: true
+                typecast:
+                  type: boolean
+                returnFieldsByFieldId:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Record"
+
+    delete:
+      operationId: deleteRecords
+      summary: Delete records from a table (batch, up to 10)
+      description: Deletes up to 10 records by ID. Pass record IDs as repeated records[] query parameters.
+      parameters:
+        - name: baseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: records[]
+          in: query
+          required: true
+          schema:
+            type: array
+            maxItems: 10
+            items:
+              type: string
+          description: Record IDs to delete (up to 10)
+      responses:
+        "200":
+          description: Deleted record confirmations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        deleted:
+                          type: boolean
+
+  /{baseId}/{tableIdOrName}/{recordId}:
+    get:
+      operationId: getRecord
+      summary: Get a single record by ID
+      parameters:
+        - name: baseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Record ID (recXXX)
+        - name: returnFieldsByFieldId
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Single record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Record"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Airtable Personal Access Token. Generate at https://airtable.com/create/tokens
+
+  schemas:
+    Base:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Base ID (appXXX)
+        name:
+          type: string
+        permissionLevel:
+          type: string
+          enum: [none, read, comment, edit, create]
+
+    Table:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Table ID (tblXXX)
+        name:
+          type: string
+        description:
+          type: string
+        primaryFieldId:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field"
+        views:
+          type: array
+          items:
+            $ref: "#/components/schemas/View"
+
+    Field:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Field ID (fldXXX)
+        name:
+          type: string
+        type:
+          type: string
+          description: >
+            Field type — singleLineText, multilineText, number, percent, currency,
+            singleSelect, multipleSelects, date, dateTime, checkbox, email, url,
+            phoneNumber, formula, rollup, count, lookup, multipleRecordLinks,
+            multipleAttachments, autoNumber, barcode, rating, richText, duration,
+            lastModifiedTime, createdTime, lastModifiedBy, createdBy, button
+        description:
+          type: string
+        options:
+          type: object
+          additionalProperties: true
+          description: Type-specific configuration (choices for select, precision for number, etc.)
+
+    View:
+      type: object
+      properties:
+        id:
+          type: string
+          description: View ID (viwXXX)
+        name:
+          type: string
+        type:
+          type: string
+          enum: [grid, form, calendar, gallery, kanban, timeline, block]
+
+    Record:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Record ID (recXXX)
+        createdTime:
+          type: string
+          format: date-time
+        fields:
+          type: object
+          additionalProperties: true
+          description: Field name (or field ID if returnFieldsByFieldId=true) to value mapping

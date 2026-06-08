@@ -1,0 +1,821 @@
+openapi: 3.0.0
+info:
+  title: Coda API
+  version: v1
+  description: >
+    Meta-schema connector for Coda. Covers document discovery, table/column
+    metadata, row CRUD, and formula listing. Table and column names are
+    user-defined — resolved at build time by the AI coding agent.
+
+servers:
+  - url: https://coda.io/apis/v1
+
+x-mug-rate-limits:
+  requests: 10
+  period: 6s
+  scope: per-token
+  notes: 10 requests per 6-second window. Coda returns 429 with Retry-After header.
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ── Documents ─────────────────────────────────────────────────────────
+
+  /docs:
+    get:
+      operationId: listDocs
+      summary: List documents accessible to the token
+      description: Returns all documents the authenticated user can access, with optional filtering.
+      parameters:
+        - name: isOwner
+          in: query
+          schema:
+            type: boolean
+          description: Filter to only docs owned by the token owner
+        - name: query
+          in: query
+          schema:
+            type: string
+          description: Search for docs by title
+        - name: sourceDoc
+          in: query
+          schema:
+            type: string
+          description: Filter to docs copied from this source doc ID
+        - name: isStarred
+          in: query
+          schema:
+            type: boolean
+          description: Filter to starred docs
+        - name: inGallery
+          in: query
+          schema:
+            type: boolean
+          description: Filter to docs listed in the gallery
+        - name: workspaceId
+          in: query
+          schema:
+            type: string
+          description: Filter to docs in a specific workspace
+        - name: folderId
+          in: query
+          schema:
+            type: string
+          description: Filter to docs in a specific folder
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 200
+        - name: pageToken
+          in: query
+          schema:
+            type: string
+          description: Pagination cursor from previous response
+      x-mug-pagination:
+        style: cursor
+        requestParam: pageToken
+        responsePath: nextPageToken
+        nextLinkPath: nextPageLink
+      responses:
+        "200":
+          description: List of documents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DocSummary"
+                  nextPageToken:
+                    type: string
+                    nullable: true
+                  nextPageLink:
+                    type: string
+                    nullable: true
+                    format: uri
+
+  /docs/{docId}:
+    get:
+      operationId: getDoc
+      summary: Get a document
+      description: Returns document metadata including name, owner, timestamps, and folder info.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Document ID
+      responses:
+        "200":
+          description: Document details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doc"
+
+  # ── Tables ────────────────────────────────────────────────────────────
+
+  /docs/{docId}/tables:
+    get:
+      operationId: listTables
+      summary: List tables in a document
+      description: Returns all tables (and views) in a document. Use this to discover user-defined table structure.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 200
+        - name: pageToken
+          in: query
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [name, createdAt, updatedAt]
+        - name: tableTypes
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [table, view]
+          description: Filter by table type
+      x-mug-pagination:
+        style: cursor
+        requestParam: pageToken
+        responsePath: nextPageToken
+      responses:
+        "200":
+          description: List of tables
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TableSummary"
+                  nextPageToken:
+                    type: string
+                    nullable: true
+                  nextPageLink:
+                    type: string
+                    nullable: true
+
+  /docs/{docId}/tables/{tableIdOrName}:
+    get:
+      operationId: getTable
+      summary: Get table info
+      description: Returns table metadata including row count and parent table (for views).
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Table ID or URL-encoded table name
+      responses:
+        "200":
+          description: Table details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Table"
+
+  # ── Columns ───────────────────────────────────────────────────────────
+
+  /docs/{docId}/tables/{tableIdOrName}/columns:
+    get:
+      operationId: listColumns
+      summary: List columns in a table
+      description: Returns all columns (fields) in a table, including their types and formulas.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 200
+        - name: pageToken
+          in: query
+          schema:
+            type: string
+      x-mug-pagination:
+        style: cursor
+        requestParam: pageToken
+        responsePath: nextPageToken
+      responses:
+        "200":
+          description: List of columns
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Column"
+                  nextPageToken:
+                    type: string
+                    nullable: true
+                  nextPageLink:
+                    type: string
+                    nullable: true
+
+  # ── Rows ──────────────────────────────────────────────────────────────
+
+  /docs/{docId}/tables/{tableIdOrName}/rows:
+    get:
+      operationId: listRows
+      summary: List rows in a table
+      description: Returns paginated rows from a table. Supports filtering by query string and sorting.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: query
+          in: query
+          schema:
+            type: string
+          description: Filter rows by search query
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [natural, createdAt, updatedAt]
+          description: Sort order for rows
+        - name: useColumnNames
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: When true, row values use column names instead of column IDs
+        - name: valueFormat
+          in: query
+          schema:
+            type: string
+            enum: [simple, simpleWithArrays, rich]
+            default: simple
+          description: Format for cell values
+        - name: visibleOnly
+          in: query
+          schema:
+            type: boolean
+            default: true
+          description: Only return rows visible in the default view
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 500
+        - name: pageToken
+          in: query
+          schema:
+            type: string
+      x-mug-pagination:
+        style: cursor
+        requestParam: pageToken
+        responsePath: nextPageToken
+        nextLinkPath: nextPageLink
+      x-mug-sync:
+        strategy: sort
+        sortParam: sortBy
+        sortValue: updatedAt
+        notes: Sort by updatedAt and track last-seen timestamp for incremental sync
+      responses:
+        "200":
+          description: Paginated list of rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Row"
+                  nextPageToken:
+                    type: string
+                    nullable: true
+                  nextPageLink:
+                    type: string
+                    nullable: true
+
+    post:
+      operationId: upsertRows
+      summary: Upsert rows in a table
+      description: >
+        Creates or updates rows. If keyColumns are specified, existing rows
+        matching those column values are updated; otherwise new rows are created.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: disableParsing
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: When true, values are stored as plain text without parsing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - rows
+              properties:
+                rows:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - cells
+                    properties:
+                      cells:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/CellEdit"
+                keyColumns:
+                  type: array
+                  items:
+                    type: string
+                  description: Column IDs or names used for upsert matching
+      responses:
+        "202":
+          description: Accepted — rows are being inserted/updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId:
+                    type: string
+                    description: ID to poll for completion status
+                  addedRowIds:
+                    type: array
+                    items:
+                      type: string
+
+  /docs/{docId}/tables/{tableIdOrName}/rows/{rowIdOrName}:
+    get:
+      operationId: getRow
+      summary: Get a single row
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: rowIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Row ID or row name (URL-encoded)
+        - name: useColumnNames
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: valueFormat
+          in: query
+          schema:
+            type: string
+            enum: [simple, simpleWithArrays, rich]
+      responses:
+        "200":
+          description: Single row
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Row"
+
+    put:
+      operationId: updateRow
+      summary: Update a row
+      description: Updates specific cell values in a row. Only specified cells are changed.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: rowIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: disableParsing
+          in: query
+          schema:
+            type: boolean
+            default: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - row
+              properties:
+                row:
+                  type: object
+                  required:
+                    - cells
+                  properties:
+                    cells:
+                      type: array
+                      items:
+                        $ref: "#/components/schemas/CellEdit"
+      responses:
+        "202":
+          description: Accepted — row is being updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId:
+                    type: string
+                  id:
+                    type: string
+
+    delete:
+      operationId: deleteRow
+      summary: Delete a row
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tableIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: rowIdOrName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Accepted — row is being deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId:
+                    type: string
+                  id:
+                    type: string
+
+  # ── Formulas ──────────────────────────────────────────────────────────
+
+  /docs/{docId}/formulas:
+    get:
+      operationId: listFormulas
+      summary: List formulas in a document
+      description: Returns all named formulas defined in the document.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 200
+        - name: pageToken
+          in: query
+          schema:
+            type: string
+      x-mug-pagination:
+        style: cursor
+        requestParam: pageToken
+        responsePath: nextPageToken
+      responses:
+        "200":
+          description: List of formulas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Formula"
+                  nextPageToken:
+                    type: string
+                    nullable: true
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Coda API token. Generate at https://coda.io/account under "API Settings".
+
+  schemas:
+    DocSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [doc]
+        href:
+          type: string
+          format: uri
+        browserLink:
+          type: string
+          format: uri
+        name:
+          type: string
+        owner:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        workspace:
+          type: object
+          properties:
+            id:
+              type: string
+            type:
+              type: string
+            name:
+              type: string
+        folder:
+          type: object
+          properties:
+            id:
+              type: string
+            type:
+              type: string
+            name:
+              type: string
+
+    Doc:
+      allOf:
+        - $ref: "#/components/schemas/DocSummary"
+        - type: object
+          properties:
+            docSize:
+              type: object
+              properties:
+                totalRowCount:
+                  type: integer
+                tableAndViewCount:
+                  type: integer
+                pageCount:
+                  type: integer
+                overApiSizeLimit:
+                  type: boolean
+
+    TableSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [table, view]
+        href:
+          type: string
+          format: uri
+        browserLink:
+          type: string
+          format: uri
+        name:
+          type: string
+        tableType:
+          type: string
+          enum: [table, view]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Table:
+      allOf:
+        - $ref: "#/components/schemas/TableSummary"
+        - type: object
+          properties:
+            rowCount:
+              type: integer
+            parent:
+              type: object
+              nullable: true
+              properties:
+                id:
+                  type: string
+                type:
+                  type: string
+                href:
+                  type: string
+                name:
+                  type: string
+              description: Parent table if this is a view
+            displayColumn:
+              type: object
+              properties:
+                id:
+                  type: string
+                type:
+                  type: string
+                href:
+                  type: string
+
+    Column:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [column]
+        href:
+          type: string
+          format: uri
+        name:
+          type: string
+        display:
+          type: boolean
+          description: Whether this is the display column
+        calculated:
+          type: boolean
+          description: Whether this column is calculated (formula)
+        formula:
+          type: string
+          description: Column formula (if calculated)
+        defaultValue:
+          type: string
+        format:
+          type: object
+          properties:
+            type:
+              type: string
+              description: >
+                Column format type — text, number, percent, currency, date,
+                dateTime, time, duration, email, link, slider, scale, image,
+                attachments, hasAttachments, person, lookup, button, checkbox,
+                select, packObject, reaction, canvas, other
+            isArray:
+              type: boolean
+            precision:
+              type: integer
+            currencyCode:
+              type: string
+            maximum:
+              type: number
+            choices:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+
+    Row:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [row]
+        href:
+          type: string
+          format: uri
+        browserLink:
+          type: string
+          format: uri
+        name:
+          type: string
+          description: Display column value
+        index:
+          type: integer
+          description: Row position in the table
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        values:
+          type: object
+          additionalProperties: true
+          description: Column ID (or column name if useColumnNames=true) to cell value mapping
+
+    CellEdit:
+      type: object
+      required:
+        - column
+        - value
+      properties:
+        column:
+          type: string
+          description: Column ID or column name
+        value:
+          description: Cell value (type depends on column format)
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: array
+              items: {}
+
+    Formula:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [formula]
+        href:
+          type: string
+          format: uri
+        name:
+          type: string
+        value:
+          description: Current computed value of the formula
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object

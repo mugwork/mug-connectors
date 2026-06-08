@@ -1,0 +1,285 @@
+openapi: 3.0.0
+info:
+  title: Supabase PostgREST API
+  version: v1
+  description: Supabase exposes a PostgREST API where each user-defined table becomes a REST endpoint. Filtering uses operator syntax in query params (e.g. ?column=eq.value). Table names are dynamic.
+
+servers:
+  - url: https://{project_ref}.supabase.co/rest/v1
+    variables:
+      project_ref:
+        description: Supabase project reference ID
+        default: your-project-ref
+
+security:
+  - apiKey: []
+    bearerAuth: []
+
+x-mug-rate-limits:
+  requests: 1000
+  interval: 60s
+  description: Varies by project plan. Free tier has lower limits.
+
+paths:
+  /:
+    get:
+      operationId: listTables
+      summary: List available tables and views
+      description: Returns the PostgREST OpenAPI schema describing all available tables, views, and RPC functions. Use this to discover table names before querying.
+      responses:
+        '200':
+          description: OpenAPI schema with table definitions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  definitions:
+                    type: object
+                    description: Table and view definitions keyed by name
+                  paths:
+                    type: object
+                    description: Available REST endpoints
+  /{table}:
+    get:
+      operationId: listRows
+      summary: List rows from a table
+      description: Returns rows from the specified table. Use query params with PostgREST operator syntax for filtering (e.g. ?status=eq.active, ?created_at=gt.2024-01-01).
+      x-mug-pagination:
+        style: range
+        headerName: Range
+        headerFormat: "{offset}-{offset+limit-1}"
+        totalHeader: Content-Range
+        alternateParams:
+          offsetParam: offset
+          limitParam: limit
+      x-mug-sync:
+        style: filter
+        description: "Filter with PostgREST operator syntax: ?updated_at=gt.{iso_timestamp} for incremental sync"
+      parameters:
+        - name: table
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Table name (user-defined)
+        - name: select
+          in: query
+          schema:
+            type: string
+          description: "Columns to return. Supports embedding: select=*,organization(name)"
+        - name: order
+          in: query
+          schema:
+            type: string
+          description: "Sort order: column.asc or column.desc"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+          description: Maximum number of rows to return
+        - name: offset
+          in: query
+          schema:
+            type: integer
+          description: Number of rows to skip
+        - name: Range
+          in: header
+          schema:
+            type: string
+          description: "Alternative pagination via Range header: 0-9, 10-19, etc."
+        - name: Prefer
+          in: header
+          schema:
+            type: string
+            enum: [count=exact, count=planned, count=estimated]
+          description: Request row count in Content-Range header
+      responses:
+        '200':
+          description: Array of rows
+          headers:
+            Content-Range:
+              schema:
+                type: string
+              description: "Row range and total count: 0-9/100"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Row'
+    post:
+      operationId: insertRows
+      summary: Insert one or more rows
+      parameters:
+        - name: table
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Prefer
+          in: header
+          schema:
+            type: string
+            default: return=representation
+          description: Set to return=representation to get inserted rows back
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/Row'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Row'
+              description: Single row object or array of row objects
+      responses:
+        '201':
+          description: Inserted row(s)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Row'
+    patch:
+      operationId: updateRows
+      summary: Update rows matching filter
+      description: "Updates rows that match query param filters. MUST include at least one filter to avoid updating all rows. Example: PATCH /{table}?id=eq.123"
+      parameters:
+        - name: table
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Prefer
+          in: header
+          schema:
+            type: string
+            default: return=representation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Row'
+              description: Object with columns to update
+      responses:
+        '200':
+          description: Updated row(s)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Row'
+    delete:
+      operationId: deleteRows
+      summary: Delete rows matching filter
+      description: "Deletes rows that match query param filters. MUST include at least one filter to avoid deleting all rows. Example: DELETE /{table}?id=eq.123"
+      parameters:
+        - name: table
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Prefer
+          in: header
+          schema:
+            type: string
+            default: return=representation
+      responses:
+        '200':
+          description: Deleted row(s)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Row'
+
+  /rpc/{functionName}:
+    post:
+      operationId: callFunction
+      summary: Call a database function (RPC)
+      description: Invokes a user-defined Postgres function. Arguments are passed in the request body as a JSON object.
+      parameters:
+        - name: functionName
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Name of the Postgres function to call
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: Function arguments as key-value pairs
+      responses:
+        '200':
+          description: Function return value
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    additionalProperties: true
+                  - type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: Supabase project anon key — required on all requests
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Supabase service role key for full access, or user JWT for RLS-scoped access
+
+  schemas:
+    Row:
+      type: object
+      additionalProperties: true
+      description: Row data — keys are column names (user-defined). Common system columns include id, created_at, updated_at.
+      properties:
+        id:
+          oneOf:
+            - type: integer
+            - type: string
+              format: uuid
+          description: Primary key (type depends on table schema)
+        created_at:
+          type: string
+          format: date-time
+          description: Row creation timestamp (if column exists)
+        updated_at:
+          type: string
+          format: date-time
+          description: Row update timestamp (if column exists)
+
+    PostgRESTFilter:
+      type: object
+      description: |
+        PostgREST filter operators used in query params:
+        - eq: equals
+        - neq: not equals
+        - gt: greater than
+        - gte: greater than or equal
+        - lt: less than
+        - lte: less than or equal
+        - like: pattern match (use * as wildcard)
+        - ilike: case-insensitive pattern match
+        - in: match any in list — (val1,val2,val3)
+        - is: check null/true/false — is.null, is.true
+        - not: negate — not.eq.value
+        - or: combine filters — or=(col1.eq.val1,col2.eq.val2)
+        - and: combine filters (default behavior)

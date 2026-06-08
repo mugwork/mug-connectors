@@ -1,0 +1,314 @@
+openapi: 3.0.0
+info:
+  title: Slack Web API
+  version: '1'
+  description: >
+    Slack Web API for reading users and conversations (channels).
+    Read-only connector — no write actions.
+    Uses dot-notation method names as URL paths.
+servers:
+  - url: https://slack.com/api
+security:
+  - bearerAuth: []
+x-mug-rate-limits:
+  note: Rate limits are tier-based per method. Tier 1 = 1 req/min, Tier 2 = 20 req/min, Tier 3 = 50 req/min, Tier 4 = 100 req/min. Most list methods are Tier 2.
+
+paths:
+  /users.list:
+    get:
+      operationId: listUsers
+      summary: List all users in a Slack workspace
+      description: Returns a paginated list of all users. Tier 2 rate limit (20 req/min).
+      x-mug-pagination:
+        style: cursor
+        cursorParam: cursor
+        limitParam: limit
+        cursorPath: response_metadata.next_cursor
+      parameters:
+        - name: cursor
+          in: query
+          description: Pagination cursor from previous response
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of users to return
+          schema:
+            type: integer
+            default: 200
+            maximum: 1000
+        - name: include_locale
+          in: query
+          description: Include locale info for each user
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  members:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  cache_ts:
+                    type: integer
+                  response_metadata:
+                    type: object
+                    properties:
+                      next_cursor:
+                        type: string
+
+  /users.info:
+    get:
+      operationId: getUser
+      summary: Get info about a specific user
+      description: Returns details about a single user by ID. Tier 4 rate limit (100 req/min).
+      parameters:
+        - name: user
+          in: query
+          required: true
+          description: User ID (e.g. U1234567890)
+          schema:
+            type: string
+        - name: include_locale
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  user:
+                    $ref: '#/components/schemas/User'
+
+  /conversations.list:
+    get:
+      operationId: listConversations
+      summary: List all conversations (channels) in a workspace
+      description: Returns a paginated list of channels. Tier 2 rate limit (20 req/min).
+      x-mug-pagination:
+        style: cursor
+        cursorParam: cursor
+        limitParam: limit
+        cursorPath: response_metadata.next_cursor
+      parameters:
+        - name: cursor
+          in: query
+          description: Pagination cursor from previous response
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of conversations to return
+          schema:
+            type: integer
+            default: 100
+            maximum: 1000
+        - name: types
+          in: query
+          description: Comma-separated list of channel types (public_channel, private_channel, mpim, im)
+          schema:
+            type: string
+            default: public_channel,private_channel
+        - name: exclude_archived
+          in: query
+          description: Exclude archived channels
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  channels:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Conversation'
+                  response_metadata:
+                    type: object
+                    properties:
+                      next_cursor:
+                        type: string
+
+  /conversations.info:
+    get:
+      operationId: getConversation
+      summary: Get info about a specific conversation
+      description: Returns details about a single channel by ID. Tier 3 rate limit (50 req/min).
+      parameters:
+        - name: channel
+          in: query
+          required: true
+          description: Channel ID (e.g. C1234567890)
+          schema:
+            type: string
+        - name: include_num_members
+          in: query
+          description: Include member count
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Conversation details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  channel:
+                    $ref: '#/components/schemas/Conversation'
+
+  /conversations.members:
+    get:
+      operationId: listConversationMembers
+      summary: List members of a conversation
+      description: Returns a paginated list of member user IDs in a channel. Tier 4 rate limit (100 req/min).
+      x-mug-pagination:
+        style: cursor
+        cursorParam: cursor
+        limitParam: limit
+        cursorPath: response_metadata.next_cursor
+      parameters:
+        - name: channel
+          in: query
+          required: true
+          description: Channel ID
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: Pagination cursor from previous response
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of members to return
+          schema:
+            type: integer
+            default: 100
+            maximum: 1000
+      responses:
+        '200':
+          description: List of member IDs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  members:
+                    type: array
+                    items:
+                      type: string
+                      description: User ID
+                  response_metadata:
+                    type: object
+                    properties:
+                      next_cursor:
+                        type: string
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Slack bot token (xoxb- prefix) passed as Bearer token in Authorization header
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          description: User ID (e.g. U1234567890)
+        name:
+          type: string
+          description: Username (handle without @)
+        real_name:
+          type: string
+          description: User's full display name
+        deleted:
+          type: boolean
+          description: Whether the user has been deactivated
+        is_bot:
+          type: boolean
+          description: Whether this is a bot user
+        profile:
+          type: object
+          properties:
+            email:
+              type: string
+              description: User's email address
+            display_name:
+              type: string
+              description: Display name set by user
+            image_72:
+              type: string
+              description: URL to 72px avatar image
+            title:
+              type: string
+              description: User's title/role
+        updated:
+          type: integer
+          description: Unix timestamp of last profile update
+
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Channel ID (e.g. C1234567890)
+        name:
+          type: string
+          description: Channel name (without #)
+        is_channel:
+          type: boolean
+          description: Whether this is a public channel
+        is_private:
+          type: boolean
+          description: Whether this is a private channel
+        is_archived:
+          type: boolean
+          description: Whether the channel is archived
+        num_members:
+          type: integer
+          description: Number of members (only with include_num_members=true)
+        topic:
+          type: object
+          properties:
+            value:
+              type: string
+              description: Channel topic text
+        purpose:
+          type: object
+          properties:
+            value:
+              type: string
+              description: Channel purpose text
+        created:
+          type: integer
+          description: Unix timestamp of channel creation

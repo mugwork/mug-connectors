@@ -1,0 +1,909 @@
+openapi: 3.0.0
+info:
+  title: Basecamp 4 API
+  version: v1
+  description: Basecamp 4 REST API for managing projects, todolists, todos, messages, people, campfire chats, comments, schedules, and documents. Account ID is part of the base URL. All endpoints use .json suffix.
+
+servers:
+  - url: https://3.basecampapi.com/{accountId}
+    variables:
+      accountId:
+        description: Basecamp account ID
+        default: "0000000"
+
+security:
+  - oauth2: []
+
+x-mug-rate-limits:
+  requests: 50
+  interval: 10s
+
+paths:
+  /projects.json:
+    get:
+      operationId: listProjects
+      summary: List projects (basecamps)
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, archived, trashed]
+            default: active
+          description: Filter by project status
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+
+  /projects/{projectId}.json:
+    get:
+      operationId: getProject
+      summary: Get a project by ID
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Project detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+
+  /buckets/{projectId}/todolists.json:
+    get:
+      operationId: listTodolists
+      summary: List todolists in a project
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, archived, trashed]
+            default: active
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of todolists
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Todolist'
+
+  /buckets/{projectId}/todolists/{todolistId}.json:
+    get:
+      operationId: getTodolist
+      summary: Get a todolist by ID
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: todolistId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Todolist detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todolist'
+
+  /buckets/{projectId}/todolists/{todolistId}/todos.json:
+    get:
+      operationId: listTodos
+      summary: List todos in a todolist
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: todolistId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, archived, trashed]
+            default: active
+        - name: completed
+          in: query
+          schema:
+            type: boolean
+          description: Filter by completion status
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of todos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Todo'
+    post:
+      operationId: createTodo
+      summary: Create a todo in a todolist
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: todolistId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  description: The body of the todo (rich text HTML)
+                description:
+                  type: string
+                  description: Additional notes (rich text HTML)
+                assignee_ids:
+                  type: array
+                  items:
+                    type: integer
+                  description: Array of people IDs to assign
+                due_on:
+                  type: string
+                  format: date
+                  description: Due date in YYYY-MM-DD format
+                starts_on:
+                  type: string
+                  format: date
+                  description: Start date in YYYY-MM-DD format
+                notify:
+                  type: boolean
+                  default: false
+              required:
+                - content
+      responses:
+        '201':
+          description: Created todo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+
+  /buckets/{projectId}/todos/{todoId}.json:
+    get:
+      operationId: getTodo
+      summary: Get a todo by ID
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: todoId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Todo detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+    put:
+      operationId: updateTodo
+      summary: Update a todo
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: todoId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                description:
+                  type: string
+                assignee_ids:
+                  type: array
+                  items:
+                    type: integer
+                due_on:
+                  type: string
+                  format: date
+                starts_on:
+                  type: string
+                  format: date
+                completed:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated todo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+
+  /buckets/{projectId}/message_board/messages.json:
+    get:
+      operationId: listMessages
+      summary: List messages on a project message board
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Message'
+    post:
+      operationId: createMessage
+      summary: Create a message on a project message board
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subject:
+                  type: string
+                  description: Message subject line
+                content:
+                  type: string
+                  description: Message body (rich text HTML)
+                category_id:
+                  type: integer
+                  description: Message type/category ID
+              required:
+                - subject
+                - content
+      responses:
+        '201':
+          description: Created message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+  /buckets/{projectId}/messages/{messageId}.json:
+    get:
+      operationId: getMessage
+      summary: Get a message by ID
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Message detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+  /people.json:
+    get:
+      operationId: listPeople
+      summary: List all people visible to the current user
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of people
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Person'
+
+  /people/{personId}.json:
+    get:
+      operationId: getPerson
+      summary: Get a person by ID
+      parameters:
+        - name: personId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Person detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+
+  /buckets/{projectId}/chats/{chatId}/lines.json:
+    get:
+      operationId: listCampfireLines
+      summary: List campfire (chat) lines in a project
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: chatId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of campfire lines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CampfireLine'
+
+  /buckets/{projectId}/recordings/{recordingId}/comments.json:
+    get:
+      operationId: listComments
+      summary: List comments on a recording (todo, message, etc.)
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: recordingId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+    post:
+      operationId: createComment
+      summary: Create a comment on a recording
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: recordingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  description: Comment body (rich text HTML)
+              required:
+                - content
+      responses:
+        '201':
+          description: Created comment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+
+  /buckets/{projectId}/schedules/{scheduleId}/entries.json:
+    get:
+      operationId: listScheduleEntries
+      summary: List schedule entries in a project
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, archived, trashed]
+            default: active
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of schedule entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScheduleEntry'
+
+  /buckets/{projectId}/vaults/{vaultId}/documents.json:
+    get:
+      operationId: listDocuments
+      summary: List documents in a project vault (docs folder)
+      x-mug-pagination:
+        style: link-header
+        cursorPath: Link
+        description: Follow Link header with rel="next" for next page
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: vaultId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: List of documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Document'
+
+  /buckets/{projectId}/documents/{documentId}.json:
+    get:
+      operationId: getDocument
+      summary: Get a document by ID
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Document detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://launchpad.37signals.com/authorization/new
+          tokenUrl: https://launchpad.37signals.com/authorization/token
+          scopes: {}
+      description: Basecamp OAuth 2 authorization code flow via 37signals Launchpad
+
+  schemas:
+    Project:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        purpose:
+          type: string
+          enum: [topic, team]
+        status:
+          type: string
+          enum: [active, archived, trashed]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        bookmarked:
+          type: boolean
+        url:
+          type: string
+          format: uri
+
+    Todolist:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        completed:
+          type: boolean
+        completed_ratio:
+          type: string
+          description: "Fraction like '3/10'"
+        comments_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        url:
+          type: string
+          format: uri
+        bucket:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+
+    Todo:
+      type: object
+      properties:
+        id:
+          type: integer
+        content:
+          type: string
+        description:
+          type: string
+        completed:
+          type: boolean
+        due_on:
+          type: string
+          format: date
+          nullable: true
+        starts_on:
+          type: string
+          format: date
+          nullable: true
+        assignees:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+        comments_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        creator:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        url:
+          type: string
+          format: uri
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+        content:
+          type: string
+        category:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        comments_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        creator:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        url:
+          type: string
+          format: uri
+
+    Person:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email_address:
+          type: string
+        admin:
+          type: boolean
+        avatar_url:
+          type: string
+          format: uri
+        company:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CampfireLine:
+      type: object
+      properties:
+        id:
+          type: integer
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        creator:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        url:
+          type: string
+          format: uri
+
+    Comment:
+      type: object
+      properties:
+        id:
+          type: integer
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        creator:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        url:
+          type: string
+          format: uri
+
+    ScheduleEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        summary:
+          type: string
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        all_day:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        participants:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+        url:
+          type: string
+          format: uri
+
+    Document:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        creator:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        url:
+          type: string
+          format: uri

@@ -1,0 +1,8 @@
+name: Smartsheet
+slug: smartsheet
+hasApi: true
+apiType: rest
+docsUrl: https://smartsheet.redoc.ly/
+auth: bearer
+tier: 1
+notes: Rate limit 300 requests per minute. Supports incremental sync via rowsModifiedSince parameter on sheet rows (ISO 8601). API token passed as Authorization bearer header.

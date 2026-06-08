@@ -1,0 +1,812 @@
+openapi: 3.0.0
+info:
+  title: HubSpot CRM API
+  version: v3
+  description: HubSpot CRM objects API for contacts, companies, deals, tickets, and line items.
+
+servers:
+  - url: https://api.hubapi.com
+
+security:
+  - bearerAuth: []
+
+x-mug-rate-limits:
+  requests: 100
+  interval: 10s
+
+paths:
+  /crm/v3/objects/contacts:
+    get:
+      operationId: listContacts
+      summary: List contacts
+      x-mug-pagination:
+        style: cursor
+        param: after
+        cursorPath: paging.next.after
+      x-mug-sync:
+        style: filter
+        description: Use filterGroups with lastmodifieddate property to sync incrementally
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+        - name: after
+          in: query
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+          description: Comma-separated list of properties to return
+      responses:
+        '200':
+          description: List of contacts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Contact'
+                  paging:
+                    $ref: '#/components/schemas/Paging'
+    post:
+      operationId: createContact
+      summary: Create a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+                  properties:
+                    email:
+                      type: string
+                    firstname:
+                      type: string
+                    lastname:
+                      type: string
+                    phone:
+                      type: string
+      responses:
+        '201':
+          description: Created contact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+
+  /crm/v3/objects/contacts/{contactId}:
+    get:
+      operationId: getContact
+      summary: Get a contact by ID
+      parameters:
+        - name: contactId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Contact detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+    patch:
+      operationId: updateContact
+      summary: Update a contact
+      parameters:
+        - name: contactId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+      responses:
+        '200':
+          description: Updated contact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+    delete:
+      operationId: deleteContact
+      summary: Delete a contact
+      parameters:
+        - name: contactId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Contact deleted
+
+  /crm/v3/objects/companies:
+    get:
+      operationId: listCompanies
+      summary: List companies
+      x-mug-pagination:
+        style: cursor
+        param: after
+        cursorPath: paging.next.after
+      x-mug-sync:
+        style: filter
+        description: Use filterGroups with hs_lastmodifieddate property to sync incrementally
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+        - name: after
+          in: query
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of companies
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Company'
+                  paging:
+                    $ref: '#/components/schemas/Paging'
+    post:
+      operationId: createCompany
+      summary: Create a company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    domain:
+                      type: string
+                    industry:
+                      type: string
+      responses:
+        '201':
+          description: Created company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+
+  /crm/v3/objects/companies/{companyId}:
+    get:
+      operationId: getCompany
+      summary: Get a company by ID
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Company detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+    patch:
+      operationId: updateCompany
+      summary: Update a company
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+      responses:
+        '200':
+          description: Updated company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+    delete:
+      operationId: deleteCompany
+      summary: Delete a company
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Company deleted
+
+  /crm/v3/objects/deals:
+    get:
+      operationId: listDeals
+      summary: List deals
+      x-mug-pagination:
+        style: cursor
+        param: after
+        cursorPath: paging.next.after
+      x-mug-sync:
+        style: filter
+        description: Use filterGroups with hs_lastmodifieddate property to sync incrementally
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+        - name: after
+          in: query
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of deals
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Deal'
+                  paging:
+                    $ref: '#/components/schemas/Paging'
+    post:
+      operationId: createDeal
+      summary: Create a deal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+                  properties:
+                    dealname:
+                      type: string
+                    amount:
+                      type: string
+                    dealstage:
+                      type: string
+                    pipeline:
+                      type: string
+      responses:
+        '201':
+          description: Created deal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deal'
+
+  /crm/v3/objects/deals/{dealId}:
+    get:
+      operationId: getDeal
+      summary: Get a deal by ID
+      parameters:
+        - name: dealId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deal detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deal'
+    patch:
+      operationId: updateDeal
+      summary: Update a deal
+      parameters:
+        - name: dealId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+      responses:
+        '200':
+          description: Updated deal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deal'
+    delete:
+      operationId: deleteDeal
+      summary: Delete a deal
+      parameters:
+        - name: dealId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deal deleted
+
+  /crm/v3/objects/tickets:
+    get:
+      operationId: listTickets
+      summary: List tickets
+      x-mug-pagination:
+        style: cursor
+        param: after
+        cursorPath: paging.next.after
+      x-mug-sync:
+        style: filter
+        description: Use filterGroups with hs_lastmodifieddate property to sync incrementally
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+        - name: after
+          in: query
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of tickets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Ticket'
+                  paging:
+                    $ref: '#/components/schemas/Paging'
+    post:
+      operationId: createTicket
+      summary: Create a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+                  properties:
+                    subject:
+                      type: string
+                    hs_pipeline:
+                      type: string
+                    hs_pipeline_stage:
+                      type: string
+                    hs_ticket_priority:
+                      type: string
+      responses:
+        '201':
+          description: Created ticket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+
+  /crm/v3/objects/tickets/{ticketId}:
+    get:
+      operationId: getTicket
+      summary: Get a ticket by ID
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ticket detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+    patch:
+      operationId: updateTicket
+      summary: Update a ticket
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+      responses:
+        '200':
+          description: Updated ticket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+    delete:
+      operationId: deleteTicket
+      summary: Delete a ticket
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Ticket deleted
+
+  /crm/v3/objects/line_items:
+    get:
+      operationId: listLineItems
+      summary: List line items
+      x-mug-pagination:
+        style: cursor
+        param: after
+        cursorPath: paging.next.after
+      x-mug-sync:
+        style: filter
+        description: Use filterGroups with hs_lastmodifieddate property to sync incrementally
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+        - name: after
+          in: query
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of line items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LineItem'
+                  paging:
+                    $ref: '#/components/schemas/Paging'
+    post:
+      operationId: createLineItem
+      summary: Create a line item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    quantity:
+                      type: string
+                    price:
+                      type: string
+                    hs_product_id:
+                      type: string
+      responses:
+        '201':
+          description: Created line item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineItem'
+
+  /crm/v3/objects/line_items/{lineItemId}:
+    get:
+      operationId: getLineItem
+      summary: Get a line item by ID
+      parameters:
+        - name: lineItemId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: properties
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Line item detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineItem'
+    patch:
+      operationId: updateLineItem
+      summary: Update a line item
+      parameters:
+        - name: lineItemId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                properties:
+                  type: object
+      responses:
+        '200':
+          description: Updated line item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineItem'
+    delete:
+      operationId: deleteLineItem
+      summary: Delete a line item
+      parameters:
+        - name: lineItemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Line item deleted
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: HubSpot private app access token
+
+  schemas:
+    Contact:
+      type: object
+      properties:
+        id:
+          type: string
+        properties:
+          type: object
+          properties:
+            email:
+              type: string
+            firstname:
+              type: string
+            lastname:
+              type: string
+            phone:
+              type: string
+            lastmodifieddate:
+              type: string
+              format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        archived:
+          type: boolean
+
+    Company:
+      type: object
+      properties:
+        id:
+          type: string
+        properties:
+          type: object
+          properties:
+            name:
+              type: string
+            domain:
+              type: string
+            industry:
+              type: string
+            city:
+              type: string
+            hs_lastmodifieddate:
+              type: string
+              format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        archived:
+          type: boolean
+
+    Deal:
+      type: object
+      properties:
+        id:
+          type: string
+        properties:
+          type: object
+          properties:
+            dealname:
+              type: string
+            amount:
+              type: string
+            dealstage:
+              type: string
+            pipeline:
+              type: string
+            closedate:
+              type: string
+              format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        archived:
+          type: boolean
+
+    Ticket:
+      type: object
+      properties:
+        id:
+          type: string
+        properties:
+          type: object
+          properties:
+            subject:
+              type: string
+            content:
+              type: string
+            hs_pipeline:
+              type: string
+            hs_pipeline_stage:
+              type: string
+            hs_ticket_priority:
+              type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        archived:
+          type: boolean
+
+    LineItem:
+      type: object
+      properties:
+        id:
+          type: string
+        properties:
+          type: object
+          properties:
+            name:
+              type: string
+            quantity:
+              type: string
+            price:
+              type: string
+            amount:
+              type: string
+            hs_product_id:
+              type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        archived:
+          type: boolean
+
+    Paging:
+      type: object
+      properties:
+        next:
+          type: object
+          properties:
+            after:
+              type: string
+            link:
+              type: string

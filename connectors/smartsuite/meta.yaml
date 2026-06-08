@@ -1,0 +1,8 @@
+name: SmartSuite
+slug: smartsuite
+hasApi: true
+apiType: rest
+docsUrl: https://developers.smartsuite.com
+auth: bearer
+tier: 2
+notes: "Requires both API key (Authorization: Token) and Account-Id header. Record list is POST, not GET. Meta-schema connector — solutions contain apps (tables) with user-defined fields."

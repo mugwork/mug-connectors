@@ -1,0 +1,8 @@
+name: Supabase
+slug: supabase
+hasApi: true
+apiType: rest
+docsUrl: https://supabase.com/docs/guides/api
+auth: bearer
+tier: 1
+notes: PostgREST API — table names are dynamic (user-defined), each table is a path segment under /rest/v1/. Filtering uses operator syntax in query params (eq, neq, gt, gte, lt, lte, like, ilike, in, is). Requires apikey header for anon key and Authorization Bearer for service role key. Prefer header controls response behavior. Meta-schema connector — schema is user-defined Postgres tables.

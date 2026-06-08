@@ -1,0 +1,8 @@
+name: Notion
+slug: notion
+hasApi: true
+apiType: rest
+docsUrl: https://developers.notion.com/reference
+auth: bearer
+tier: 1
+notes: Rate limit 3 requests per second. Internal integration token auth. Requires Notion-Version header (2022-06-28). Uses POST for queries and search — unusual but documented. Incremental sync via database query filter on last_edited_time. Cursor-based pagination with start_cursor/next_cursor. Meta-schema connector — database properties are user-defined, discovered via database retrieval endpoint.

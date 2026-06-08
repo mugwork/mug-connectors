@@ -1,0 +1,198 @@
+openapi: 3.0.0
+info:
+  title: Softr Database API
+  version: v1
+  description: Softr API for managing records across user-defined tables. Flat API surface — table name is passed as a query parameter, not in the URL path. Requires both Softr-Api-Key and Softr-Domain headers.
+
+servers:
+  - url: https://studio-api.softr.io/v1/api
+
+security:
+  - softrApiKey: []
+
+x-mug-rate-limits:
+  requests: 60
+  interval: 60s
+
+x-mug-required-headers:
+  - name: Softr-Api-Key
+    description: Softr API key
+  - name: Softr-Domain
+    description: "Your Softr app domain, e.g. yourdomain.softr.app"
+
+paths:
+  /records:
+    get:
+      operationId: listRecords
+      summary: List records from a table
+      description: Returns records from the specified table. Table is identified by the table_name query parameter.
+      x-mug-pagination:
+        style: offset
+        offsetParam: offset
+        limitParam: limit
+      parameters:
+        - name: table_name
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Name of the table to query (user-defined)
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+          description: Number of records to skip
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+          description: Number of records to return
+      responses:
+        '200':
+          description: List of records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Record'
+                  total:
+                    type: integer
+                    description: Total number of records in the table
+    post:
+      operationId: createRecord
+      summary: Create a record
+      description: Creates a new record in the specified table. Table name is included in the request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - table_name
+                - data
+              properties:
+                table_name:
+                  type: string
+                  description: Name of the table to insert into
+                data:
+                  type: object
+                  additionalProperties: true
+                  description: Field values keyed by field name
+      responses:
+        '201':
+          description: Created record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+
+  /records/{recordId}:
+    get:
+      operationId: getRecord
+      summary: Get a single record
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: table_name
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Name of the table the record belongs to
+      responses:
+        '200':
+          description: Record detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+    patch:
+      operationId: updateRecord
+      summary: Update a record
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - table_name
+                - data
+              properties:
+                table_name:
+                  type: string
+                  description: Name of the table the record belongs to
+                data:
+                  type: object
+                  additionalProperties: true
+                  description: Field values to update
+      responses:
+        '200':
+          description: Updated record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+    delete:
+      operationId: deleteRecord
+      summary: Delete a record
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: table_name
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Name of the table the record belongs to
+      responses:
+        '204':
+          description: Record deleted
+
+components:
+  securitySchemes:
+    softrApiKey:
+      type: apiKey
+      in: header
+      name: Softr-Api-Key
+      description: Softr API key
+
+  schemas:
+    Record:
+      type: object
+      properties:
+        id:
+          type: string
+        table_name:
+          type: string
+          description: Table this record belongs to
+        data:
+          type: object
+          additionalProperties: true
+          description: Field values keyed by field name (user-defined schema)
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
